@@ -55,6 +55,13 @@
 .chk{display:flex;gap:8px;align-items:center;font-size:13.5px;margin:10px 0 0;cursor:pointer}
 .chk input{accent-color:var(--accent);width:18px;height:18px;margin:0;flex:none}
 .pv-tools .chk{margin:0}
+.pv-tools .seg{flex:1 1 270px}
+/* スマホでは下のつまみが場所をとるので、絵を少し小さめに（それでも入りきらなければ、絵の所だけスクロール） */
+.pv-stage{overflow:auto}
+@media (max-width:600px){.pv-stage canvas{max-height:46vh}}
+.pv-own{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 16px;border-top:1px solid var(--line);font-size:12.5px}
+.pv-own .state{flex:1 1 200px;color:var(--muted)}
+.pv-own .state.on{color:var(--ok);font-weight:600}
 /* カードの注意書きの中の「撮り直す」 */
 .card .note .linkbtn{border:0;background:none;color:var(--accent);text-decoration:underline;padding:0 2px;font:inherit;cursor:pointer}
 </style>
@@ -88,7 +95,7 @@
         <button type="button" class="btn" id="sortName">名前順に並べる</button>
         <button type="button" class="btn danger" id="clear">すべて削除</button>
       </div>
-      <p class="hint" id="hint" hidden>写真をタップすると大きく確認できます。書類のふちがずれていたら、四隅のボタンで手で合わせられます。<span class="pc-only">カードをドラッグすると順番を入れ替えられます。</span></p>
+      <p class="hint" id="hint" hidden>写真をタップすると大きく確認でき、その1枚だけ仕上がり（カラー・白黒・線の濃さなど）を変えられます。書類のふちがずれていたら、四隅のボタンで手で合わせられます。<span class="pc-only">カードをドラッグすると順番を入れ替えられます。</span></p>
       <div id="grid" class="grid"></div>
 
       <div class="tips">
@@ -114,6 +121,7 @@
           <label><input type="radio" name="mode" value="none">補正なし</label>
         </div>
         <p class="note" id="modeNote"></p>
+        <p class="note">ここの設定は全部の写真に使われます。1枚だけ変えたいときは、その写真をタップしてください。</p>
 
         <h2>線の濃さ</h2>
         <div class="range"><span class="small muted">うすめ</span><input type="range" name="strength" id="strength" min="0" max="100" step="5" value="50"><span class="small muted">こいめ</span></div>
@@ -219,8 +227,20 @@
       <div class="pv-busy" id="pvBusy" hidden><div class="spin"></div></div>
     </div>
     <div class="ce-tools pv-tools" id="pvTools">
+      <div class="seg" id="pvMode">
+        <label><input type="radio" name="pvMode" value="color">カラー</label>
+        <label><input type="radio" name="pvMode" value="gray">グレー</label>
+        <label><input type="radio" name="pvMode" value="bw">白黒</label>
+        <label><input type="radio" name="pvMode" value="none">補正なし</label>
+      </div>
       <div class="range"><span class="small">線の濃さ</span><span class="small muted">うすめ</span><input type="range" id="pvStrength" min="0" max="100" step="5" value="50" aria-label="線の濃さ"><span class="small muted">こいめ</span></div>
+      <label class="chk"><input type="checkbox" id="pvAuto">うすい字を自動で濃く</label>
       <label class="chk"><input type="checkbox" id="pvThick">細い線を太く</label>
+    </div>
+    <div class="pv-own" id="pvOwn">
+      <span class="state" id="pvOwnState"></span>
+      <button type="button" class="btn" data-pv="all">全部の写真をこの設定にする</button>
+      <button type="button" class="btn" data-pv="reset">全体の設定にもどす</button>
     </div>
     <div class="modal-foot">
       <button type="button" class="btn" data-pv="prev">‹ 前</button>
@@ -251,6 +271,7 @@ ACTION_LABEL.quad = '四隅を合わせる';
 /* ---------- 補正のしごと（共通） ---------- */
 // source（向きを直した写真。ImageBitmap か canvas、大きさ sw×sh）から、書類の部分をまっすぐにして補正した canvas を作る
 function renderScan(source, sw, sh, it, o, maxLong) {
+  o = optsFor(it, o);
   const q = it.quad.map(([x, y]) => [x * sw, y * sh]);
   let aspect = Scan.paperAspect(it.quad.map(([x, y]) => [x * it.w, y * it.h]), it.w, it.h);
   if (o.paper === 'a') aspect = aspect >= 1 ? Math.SQRT2 : Math.SQRT1_2;
@@ -285,6 +306,9 @@ function rotateCanvas(c, rot) {
   c.width = c.height = 0;
   return r;
 }
+// その1枚だけの設定（it.own）があれば、全体の設定に重ねる
+const OWN_KEYS = ['mode', 'strength', 'auto', 'thicken'];
+const optsFor = (it, o) => (it.own ? { ...o, ...it.own } : o);
 const decodeFull = it => createImageBitmap(it.file, { imageOrientation: 'from-image' });
 
 /* ---------- ぼやけの確認 ---------- */
@@ -362,6 +386,7 @@ class ScanList extends ImageList {
     const n = it.el.querySelector('.note'), noEdge = !it.edited && !it.found, blurry = blurAtStd(it) >= BLUR_WARN;
     n.textContent = '';
     const line = t => { if (n.childNodes.length) n.appendChild(document.createElement('br')); n.appendChild(document.createTextNode(t)); };
+    if (it.own) line('この1枚だけ設定を変えています');
     if (it.edited) line('四隅を手で合わせました');
     else if (noEdge) line('書類のふちが見つかりません（写真全体を使います）');
     if (blurry) {
@@ -379,7 +404,7 @@ class ScanList extends ImageList {
   replace(old, file) {
     const i = this.items.indexOf(old);
     if (i < 0) return this.add([file]);
-    const it = { id: ++this.seq, file, name: file.name, size: file.size, rot: 0, flip: false, crop: null, status: 'loading' };
+    const it = { id: ++this.seq, file, name: file.name, size: file.size, rot: 0, flip: false, crop: null, status: 'loading', own: old.own || null };
     this.items.splice(i, 1, it);
     this.grid.insertBefore(this.makeCard(it), old.el);
     old.el.remove();
@@ -450,10 +475,8 @@ function updateSettingsUi() {
   const f = form.elements, pdf = f.format.value === 'pdf', none = f.mode.value === 'none';
   $('#modeNote').textContent = MODE_NOTE[f.mode.value];
   f.strength.disabled = f.auto.disabled = f.thick.disabled = none;
-  // 大きく見る画面のつまみも、設定と同じにしておく
-  $('#pvStrength').value = f.strength.value; $('#pvThick').checked = f.thick.checked;
-  $('#pvStrength').disabled = $('#pvThick').disabled = none;
-  $('#formatNote').textContent = pdf ? '全部のページを1つの PDF にまとめます。' : `${f.mode.value === 'bw' ? 'PNG' : 'JPEG'} で保存します（白黒は PNG、それ以外は JPEG）。`;
+  if (pv.it) syncPvTools(); // 大きく見る画面が開いていれば、つまみを合わせ直す
+  $('#formatNote').textContent = pdf ? '全部のページを1つの PDF にまとめます。' : '白黒の写真は PNG、それ以外は JPEG で保存します。';
   $('#saveBox').hidden = pdf;
   $('#ext').textContent = pdf ? '.pdf' : f.save.value === 'zip' ? '.zip' : '.' + (f.mode.value === 'bw' ? 'png' : 'jpg');
   $('#make').textContent = pdf ? 'PDFを保存' : '画像を保存';
@@ -542,19 +565,20 @@ $('#make').addEventListener('click', async () => {
           await wait(0); // 進み具合の表示を更新させる
           const bmp = await decodeFull(it), c = renderScan(bmp, bmp.width, bmp.height, it, o, o.max);
           bmp.close();
-          try { return { ...(await encodeForPdf(c, o)), rot: 0 }; } finally { c.width = c.height = 0; }
+          try { return { ...(await encodeForPdf(c, optsFor(it, o))), rot: 0 }; } finally { c.width = c.height = 0; }
         },
       });
       state.outName = base + '.pdf';
       state.outputs = [new File([blob], state.outName, { type: 'application/pdf' })];
       state.pdfUrl = URL.createObjectURL(blob);
     } else {
-      const outs = [], type = o.mode === 'bw' ? 'image/png' : 'image/jpeg', ext = o.mode === 'bw' ? '.png' : '.jpg';
+      const outs = [];
       for (let i = 0; i < items.length; i++) {
         setProgress(i, items.length, label(i));
         await wait(0);
         const bmp = await decodeFull(items[i]), c = renderScan(bmp, bmp.width, bmp.height, items[i], o, o.max);
         bmp.close();
+        const bw = optsFor(items[i], o).mode === 'bw', type = bw ? 'image/png' : 'image/jpeg', ext = bw ? '.png' : '.jpg'; // 1枚だけ白黒のこともある
         const data = encodeCanvas(c, type, o.q);
         c.width = c.height = 0;
         const name = items.length > 1 ? `${base}_${String(i + 1).padStart(2, '0')}` : base;
@@ -694,6 +718,27 @@ $('#corner').addEventListener('click', e => {
 /* ---------- 仕上がりの確認 ---------- */
 const pv = { it: null, orig: false, gen: 0 };
 function openPreview(it) { Object.assign(pv, { it, orig: false }); $('#preview').hidden = false; renderPreview(); }
+// 大きく見る画面のつまみを、その写真の設定（なければ全体の設定）に合わせる
+function syncPvTools() {
+  const it = pv.it; if (!it) return;
+  const o = optsFor(it, getOpts()), none = o.mode === 'none';
+  for (const r of document.getElementsByName('pvMode')) r.checked = r.value === o.mode;
+  $('#pvStrength').value = Math.round(o.strength * 100); $('#pvAuto').checked = o.auto; $('#pvThick').checked = o.thicken;
+  $('#pvStrength').disabled = $('#pvAuto').disabled = $('#pvThick').disabled = none;
+  const st = $('#pvOwnState');
+  st.textContent = it.own ? 'この1枚だけの設定です（ほかの写真は変わりません）' : '全体の設定のままです。上で変えると、この1枚だけ変わります';
+  st.classList.toggle('on', !!it.own);
+  $('[data-pv=reset]').disabled = !it.own;
+  $('[data-pv=all]').disabled = list.ok.length < 2 || !list.ok.some(i => i.own);
+}
+// つまみを動かしたら、その1枚だけの設定にする（全体の設定と同じになったら「全体の設定のまま」に戻す）
+function onPvTools() {
+  const it = pv.it; if (!it) return;
+  const g = getOpts(), m = [...document.getElementsByName('pvMode')].find(r => r.checked);
+  const own = { mode: m ? m.value : g.mode, strength: +$('#pvStrength').value / 100, auto: $('#pvAuto').checked, thicken: $('#pvThick').checked };
+  it.own = OWN_KEYS.every(k => own[k] === g[k]) ? null : own;
+  syncPvTools(); list.noteFound(it); list.drawThumb(it); schedulePreview();
+}
 function closePreview() { $('#preview').hidden = true; pv.it = null; pv.gen++; }
 async function renderPreview() {
   const it = pv.it, items = list.ok, i = items.indexOf(it), gen = ++pv.gen;
@@ -701,7 +746,8 @@ async function renderPreview() {
   $('#pvName').textContent = it.name;
   $('[data-pv=prev]').disabled = i <= 0; $('[data-pv=next]').disabled = i >= items.length - 1;
   $('[data-pv=orig]').textContent = pv.orig ? '仕上がりを見る' : '元の写真と比べる';
-  $('#pvTools').hidden = pv.orig;
+  $('#pvTools').hidden = $('#pvOwn').hidden = pv.orig;
+  syncPvTools();
   $('#pvBusy').hidden = false;
   await wait(30);
   try {
@@ -726,14 +772,23 @@ async function renderPreview() {
 // 設定が変わったら、少し待ってから描き直す（つまみを動かしている間に何度も計算しない）
 let pvTimer = 0;
 function schedulePreview() { clearTimeout(pvTimer); pvTimer = setTimeout(() => { if (pv.it) renderPreview(); }, 220); }
-// 大きく見る画面の「線の濃さ」「細い線を太く」は、設定の欄と同じものを動かす
-$('#pvStrength').addEventListener('input', () => { form.elements.strength.value = $('#pvStrength').value; onSettings(); });
-$('#pvThick').addEventListener('change', () => { form.elements.thick.checked = $('#pvThick').checked; onSettings(); });
+// 大きく見る画面のつまみは、その1枚だけに効く
+$('#pvTools').addEventListener('input', onPvTools);
+$('#pvTools').addEventListener('change', onPvTools);
 $('#preview').addEventListener('click', e => {
   const b = e.target.closest('[data-pv]'); if (!b) return;
   const act = b.dataset.pv, items = list.ok, i = items.indexOf(pv.it);
   if (act === 'close') return closePreview();
   if (act === 'corner') return openCorner(pv.it);
+  if (act === 'reset') { pv.it.own = null; syncPvTools(); list.noteFound(pv.it); list.drawThumb(pv.it); return schedulePreview(); }
+  if (act === 'all') {
+    // この写真の設定を全体の設定にして、ほかの写真の「1枚だけの設定」は消す
+    const o = optsFor(pv.it, getOpts()), f = form.elements;
+    f.mode.value = o.mode; f.strength.value = Math.round(o.strength * 100); f.auto.checked = o.auto; f.thick.checked = o.thicken;
+    for (const it of list.items) if (it.own) { it.own = null; if (it.status === 'ok') list.noteFound(it); }
+    lastLook = ''; onSettings();
+    return toast('全部の写真を同じ設定にしました');
+  }
   if (act === 'orig') pv.orig = !pv.orig;
   if (act === 'prev' && i > 0) { pv.it = items[i - 1]; pv.orig = false; }
   if (act === 'next' && i < items.length - 1) { pv.it = items[i + 1]; pv.orig = false; }

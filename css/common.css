@@ -148,6 +148,26 @@ select:disabled{opacity:.45}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:calc(100% - 32px);background:#1f2430;color:#fff;padding:10px 16px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:100}
 .toast.show{opacity:1}
 
+/* ---- 最近開いたファイル（最初の画面と「ファイルを見る」） ---- */
+.recent{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:10px 12px}
+.rc-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 2px 6px}
+.rc-sub{font-size:12px;color:var(--muted)}
+.rc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px}
+.rc-item{display:flex;align-items:center;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.rc-item.pinned{border-color:var(--accent);background:var(--accent-soft)}
+.rc-open{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:transparent;text-align:left;padding:8px 4px 8px 8px;cursor:pointer;border-radius:10px}
+.rc-open:hover .rc-name{color:var(--accent)}
+.rc-ext{flex:none;width:40px;height:40px;border-radius:9px;display:grid;place-items:center;color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.02em}
+.rc-txt{min-width:0;display:block}
+.rc-name{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-meta{display:block;font-size:11.5px;color:var(--muted)}
+.rc-btn{flex:none;width:36px;height:40px;border:0;background:transparent;border-radius:8px;display:grid;place-items:center;cursor:pointer;color:var(--muted)}
+.rc-btn:hover{background:var(--thumb-bg);color:var(--text)}
+.rc-star[aria-pressed="true"]{color:#e0a200}
+.rc-star[aria-pressed="true"] svg{fill:currentColor}
+.rc-del:hover{color:var(--danger);background:var(--danger-soft)}
+.rc-note{margin:8px 2px 0;font-size:11.5px;color:var(--muted);line-height:1.5}
+
 /* ---- 画面の上に重ねて出す窓 ---- */
 .modal{position:fixed;inset:0;background:rgba(10,14,22,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
 .modal-box{background:var(--panel);border-radius:14px;width:min(960px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.35)}

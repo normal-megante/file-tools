@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="css/common.css">
 <style>
 .vw{max-width:1040px}
+.rc-keep{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin-top:8px;cursor:pointer}
+.rc-keep input{accent-color:var(--accent);margin:0;width:16px;height:16px}
 /* 見られるファイルの一覧（それぞれの注意つき） */
 .kinds{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:2px 14px;box-shadow:var(--shadow)}
 .kinds summary{cursor:pointer;font-weight:600;padding:8px 0}
@@ -143,6 +145,10 @@
   <p class="hint touch-only" style="margin-top:6px">ほかのアプリ（ファイル・メール・ドライブなど）の「共有」から「ツール箱」を選んでも開けます。</p>
   <input type="file" id="file" multiple hidden>
 
+  <div class="recent" id="recent" hidden style="margin-top:12px"></div>
+  <label class="rc-keep"><input type="checkbox" id="recentOn">開いたファイルを「最近開いたファイル」に残す</label>
+  <p class="hint" id="recentOffNote" hidden style="margin:2px 0 0">オフのあいだは、新しく開いたファイルを残しません（もう残っているものは、× で消せます）。</p>
+
   <details class="kinds" id="kinds" open>
     <summary>見られるファイルと、できないこと</summary>
     <ul>
@@ -170,6 +176,7 @@
 </div>
 
 <script src="js/common.js"></script>
+<script src="js/recent.js"></script>
 <script src="js/pdfview.js"></script>
 <script src="js/zip.js"></script>
 <script src="js/drawingml.js"></script>
@@ -275,8 +282,32 @@ const S = { items: [], cur: null, view: null, seq: 0, token: 0 };
 
 function addFiles(files) {
   const added = [];
-  for (const f of files) added.push(addItem(f, (f._path || '').replace(/^\//, '') || f.name));
+  for (const f of files) {
+    const it = addItem(f, (f._path || '').replace(/^\//, '') || f.name);
+    it.keep = true; // 自分で開いたファイル（ZIP の中から開いたものは残さない）
+    added.push(it);
+  }
   if (added.length) show(added[0]);
+  // 「最近開いたファイル」に残す（見られない種類のものは残さない）。いくつも開いたときは、最初のものがいちばん上に来るように後ろから
+  (async () => {
+    for (const it of added.slice().reverse()) {
+      try {
+        const t = it.kind || await sniff(it.file);
+        if (!/^(empty|unknown|broken|cfb)$/.test(t.kind)) await Recent.add(it.file, it.name);
+      } catch (e) { /* 残せなくても、見るのには困らない */ }
+    }
+    showRecent();
+  })();
+}
+// 「最近開いたファイル」の一覧。タップで、もう開いていればそのタブへ、なければ開く
+async function showRecent() {
+  await Recent.render($('#recent'), {
+    onOpen: r => {
+      const open = S.items.find(i => i.name === r.name && i.file.size === r.size);
+      if (open) show(open); else addFiles([Recent.toFile(r)]);
+    },
+  });
+  if (S.cur) $('#recent').hidden = true; // ファイルを見ているあいだは場所をとらないように隠す（全部閉じると出る）
 }
 function addItem(file, name) {
   const it = { id: ++S.seq, file, name };
@@ -290,7 +321,7 @@ function closeItem(it) {
   if (S.cur === it) {
     const next = S.items[Math.min(i, S.items.length - 1)];
     if (next) show(next);
-    else { endView(); S.cur = null; $('#viewer').hidden = true; renderTabs(); $('#kinds').open = true; }
+    else { endView(); S.cur = null; $('#viewer').hidden = true; renderTabs(); $('#kinds').open = true; showRecent(); }
   } else renderTabs();
 }
 function renderTabs() {
@@ -337,6 +368,7 @@ async function show(it) {
   $('#vbody').replaceChildren(body);
   body.appendChild(waiting('読み込み中…'));
   $('#kinds').open = false;
+  $('#recent').hidden = true;
   const v = {
     it, body, tools, dead: false, disposers: [],
     alive: () => !v.dead && S.token === token,
@@ -1129,6 +1161,21 @@ const VIEWERS = {
 
 /* ---------- ファイルを受け取る ---------- */
 setupFileInput({ drop: $('#drop'), input: $('#file'), onFiles: fs => addFiles(fs) });
+
+// 最近開いたファイル：一覧と、「残す」の切りかえ。最初の画面で選んで来たとき（?recent=番号）は、それを開く
+$('#recentOn').checked = !Recent.isOff();
+$('#recentOffNote').hidden = !Recent.isOff();
+$('#recentOn').addEventListener('change', () => { Recent.setOff(!$('#recentOn').checked); $('#recentOffNote').hidden = $('#recentOn').checked; });
+(async () => {
+  const id = +new URLSearchParams(location.search).get('recent');
+  if (id) {
+    history.replaceState(null, '', location.pathname);
+    const r = await Recent.get(id);
+    if (r) return addFiles([Recent.toFile(r)]);
+    toast('このファイルは、もう残っていませんでした。もう一度選んでください');
+  }
+  showRecent();
+})();
 
 // スマホの「共有」から届いたファイル（sw.js が一時的にしまっておいたもの）
 const safeDecode = s => { try { return decodeURIComponent(s); } catch (e) { return s; } };

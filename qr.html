@@ -16,15 +16,29 @@
 .box h2:first-child{margin-top:0}
 .fields{margin-top:12px}
 .row{grid-template-columns:110px minmax(0,1fr)}
-.check{display:flex;gap:8px;align-items:center;font-size:13px;margin:8px 0 0}
-.check input{accent-color:var(--accent)}
+/* チェックの欄（.check という名前は、PDF のページのカード用の丸い印に使われているので使わない） */
+.qchk{display:flex;gap:8px;align-items:center;font-size:13px;margin:8px 0 0}
+.qchk input{accent-color:var(--accent)}
+/* 飾りつけ（ふだんは閉じておく） */
+.deco{margin-top:18px;border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.deco summary{cursor:pointer;font-weight:600;font-size:13px;padding:9px 0}
+.deco[open]{padding-bottom:12px}
+.deco h3{font-size:12.5px;margin:14px 0 4px;font-weight:700}
+.deco .note{margin:2px 0 6px}
+.logo-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.logo-row img{width:40px;height:40px;object-fit:contain;border:1px solid var(--line-strong);border-radius:8px;background:repeating-conic-gradient(var(--thumb-bg) 0 25%,transparent 0 50%) 0 0/10px 10px}
+.logo-row select{width:auto;flex:1 1 120px}
+.test{font-size:12.5px;margin:8px 0 0;border-radius:8px;padding:6px 10px;text-align:left}
+.test.ok{color:var(--ok);background:var(--ok-soft)}
+.test.ng{color:var(--warn);background:var(--warn-soft)}
 .pw{display:flex;gap:6px}
 .pw input{flex:1}
 .colors{display:flex;gap:8px;align-items:center}
 .colors input[type=color]{width:44px;height:32px;padding:2px;border:1px solid var(--line-strong);border-radius:8px;background:var(--panel)}
 .preview{position:sticky;top:16px;text-align:center}
 .qr-frame{display:grid;place-items:center;min-height:280px;border-radius:12px;background:repeating-conic-gradient(var(--thumb-bg) 0 25%,transparent 0 50%) 0 0/16px 16px}
-.qr-frame canvas{width:260px;height:260px;image-rendering:pixelated;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.qr-frame{padding:10px 0}
+.qr-frame canvas{width:260px;max-width:100%;height:auto;box-shadow:0 1px 4px rgba(0,0,0,.18)}
 .qr-frame .empty{color:var(--muted);font-size:13px;padding:20px}
 .info{font-size:12px;color:var(--muted);margin:10px 0 0;min-height:1.6em}
 .save{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
@@ -61,7 +75,7 @@
         <div class="row"><span>暗号化</span>
           <select id="wsec"><option value="WPA" selected>WPA / WPA2 / WPA3（ふつうはこれ）</option><option value="WEP">WEP</option><option value="nopass">なし（パスワードなし）</option></select>
         </div>
-        <label class="check"><input type="checkbox" id="whidden">ネットワーク名を隠している（ステルス）</label>
+        <label class="qchk"><input type="checkbox" id="whidden">ネットワーク名を隠している（ステルス）</label>
         <p class="note">スマホのカメラで読み取ると、パスワードを入れずに Wi-Fi につながります。</p>
       </div>
 
@@ -88,18 +102,58 @@
           <input type="color" name="bg" value="#ffffff" aria-label="背景の色"><span class="small muted">背景</span>
         </div>
       </div>
-      <label class="check"><input type="checkbox" name="transparent">背景を透明にする（PNG・SVG）</label>
+      <label class="qchk"><input type="checkbox" name="transparent">背景を透明にする（PNG・SVG）</label>
       <div class="row"><span>まわりの余白</span>
         <select name="margin"><option value="0">なし</option><option value="2">狭い</option><option value="4" selected>標準（おすすめ）</option><option value="6">広い</option></select>
       </div>
       <div class="row"><span>保存する大きさ</span>
         <select name="px"><option value="256">小（約 256px）</option><option value="512">中（約 512px）</option><option value="1024" selected>大（約 1024px）</option><option value="2048">特大（約 2048px・印刷向け）</option></select>
       </div>
+
+      <details class="deco" id="deco">
+        <summary>飾りつけ（形・グラデーション・まん中の画像・下の文字）</summary>
+        <p class="note">何もしなければ、いちばん読み取りやすい、ふつうの QR コードです。飾るほど読み取りにくくなることがあるので、「読み取りテスト」の結果を見ながら試してください。</p>
+
+        <h3>形</h3>
+        <div class="row"><span>点の形</span>
+          <select name="dot"><option value="square" selected>四角（ふつう）</option><option value="smooth">角丸（つながった丸み）</option><option value="round">丸（つぶつぶ）</option></select>
+        </div>
+        <div class="row"><span>目印の形</span>
+          <select name="eye"><option value="square" selected>四角（ふつう）</option><option value="rounded">角丸</option><option value="circle">丸</option></select>
+        </div>
+        <p class="note">目印は、すみにある3つの大きな四角です。四角から離れた形ほど（とくに目印の「丸」は）、文字の多い細かい QR コードを小さく印刷したり遠くから読んだりしたときに、読み取りにくくなります。</p>
+
+        <h3>グラデーション</h3>
+        <div class="row"><span>色の変わり方</span>
+          <select name="grad"><option value="none" selected>なし（1色）</option><option value="diag">ななめ</option><option value="vert">上から下</option><option value="radial">まん中から外へ</option></select>
+        </div>
+        <div class="row" id="fg2Row"><span>2色目</span>
+          <div class="colors"><input type="color" name="fg2" value="#2f6fed" aria-label="模様の2色目"><span class="small muted">「見た目」の模様の色から、この色へ変わります</span></div>
+        </div>
+        <p class="note">2色とも濃い色にしてください。うすい色が入ると、その部分が読めないカメラがあります。</p>
+
+        <h3>まん中の画像</h3>
+        <div class="logo-row">
+          <img id="logoThumb" alt="" hidden>
+          <button type="button" class="btn" id="logoPick">画像を選ぶ</button>
+          <button type="button" class="btn danger" id="logoDel" hidden>画像をはずす</button>
+          <select name="logoSize" aria-label="画像の大きさ"><option value="0.18">小さめ</option><option value="0.22" selected>ふつう</option><option value="0.27">大きめ</option></select>
+          <input type="file" id="logoFile" accept="image/*" hidden>
+        </div>
+        <p class="note">ロゴやアイコンをまん中に入れます。画像で隠れる分を補うため、入れているあいだは「汚れへの強さ」を自動で「高い」にします（模様が少し細かくなります）。大きいほど読み取りにくくなります。選んだ画像はこの端末に覚えておき、次も使えます。</p>
+
+        <h3>下の文字</h3>
+        <input type="text" name="caption" maxlength="40" placeholder="例）ここを読み取ってね" autocomplete="off" spellcheck="false">
+        <p class="note">QR コードの下に入ります（PNG・SVG・コピー・共有のどれにも）。長いと小さくなります。</p>
+
+        <button type="button" class="btn" id="decoReset" style="margin-top:8px">飾りを全部やめる</button>
+      </details>
     </form>
 
     <aside class="box preview">
       <div class="qr-frame" id="frame"><canvas id="qr" width="260" height="260" hidden></canvas><div class="empty" id="empty">左に入力すると、ここに QR コードが出ます</div></div>
       <p class="info" id="info"></p>
+      <p class="test" id="test" hidden></p>
       <p class="warn" id="warn" hidden></p>
       <div class="save">
         <button type="button" class="primary" id="savePng" disabled>PNG で保存</button>
@@ -115,6 +169,7 @@
 
 <script src="js/common.js"></script>
 <script src="js/qrcode.js"></script>
+<script src="js/qrread.js"></script>
 <script>
 'use strict';
 const form = $('#form'), SETTINGS_KEY = 'qr-settings-v1';
@@ -151,42 +206,161 @@ function buildText() {
 }
 
 /* ---------- 描く ---------- */
+let logo = null; // まん中の画像 { canvas, url（PNG のデータ URL）, w, h }
 function opts() {
   const f = form.elements;
-  return { ecl: f.ecl.value, fg: f.fg.value, bg: f.bg.value, transparent: f.transparent.checked, margin: +f.margin.value, px: +f.px.value };
+  return {
+    ecl: logo ? 'H' : f.ecl.value, // まん中に画像があるときは、隠れる分を補えるように「高い」にする
+    fg: f.fg.value, bg: f.bg.value, transparent: f.transparent.checked, margin: +f.margin.value, px: +f.px.value,
+    dot: f.dot.value, eye: f.eye.value, grad: f.grad.value, fg2: f.fg2.value,
+    logo, logoFrac: +f.logoSize.value, caption: f.caption.value.trim(),
+  };
+}
+const isPlain = o => o.dot === 'square' && o.eye === 'square' && o.grad === 'none' && !o.logo && !o.caption;
+
+/* 形は「1マス＝1」の大きさの SVG のパス（道すじ）で作り、画面（canvas）にも SVG にも同じものを使う */
+const n2 = v => +v.toFixed(3);
+// 角の丸い四角（r = 0 でふつうの四角）
+function rrect(x, y, w, r) {
+  if (!r) return `M${x} ${y}h${w}v${w}h${-w}z`;
+  const s = n2(w - 2 * r);
+  return `M${n2(x + r)} ${y}h${s}a${r} ${r} 0 0 1 ${r} ${r}v${s}a${r} ${r} 0 0 1 ${-r} ${r}h${-s}a${r} ${r} 0 0 1 ${-r} ${-r}v${-s}a${r} ${r} 0 0 1 ${r} ${-r}z`;
+}
+// まん中の画像のために空ける四角（マスの数。QR の大きさは奇数なので、奇数にするとちょうどまん中に来る）
+function logoBox(q, o) {
+  if (!o.logo) return null;
+  let L = Math.round(q.size * o.logoFrac);
+  if (L % 2 === 0) L++;
+  return { a: (q.size - L) / 2, L };
+}
+function qrPath(q, o) {
+  const n = q.size, m = o.margin, box = logoBox(q, o);
+  const inEye = (c, r) => (c < 7 && r < 7) || (c >= n - 7 && r < 7) || (c < 7 && r >= n - 7);
+  // 点を描くマスか（目印と、画像のために空けた所は別）
+  const on = (c, r) => q.get(c, r) && !inEye(c, r) && !(box && c >= box.a && c < box.a + box.L && r >= box.a && r < box.a + box.L);
+  let d = '';
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (!on(c, r)) continue;
+      const x = c + m, y = r + m;
+      if (o.dot === 'round') {
+        const R = 0.47;
+        d += `M${n2(x + 0.5 - R)} ${y + 0.5}a${R} ${R} 0 1 0 ${2 * R} 0a${R} ${R} 0 1 0 ${-2 * R} 0z`;
+        continue;
+      }
+      let run = 1; // 横に続くマスはまとめる
+      while (on(c + run, r)) run++;
+      if (o.dot === 'square') d += `M${x} ${y}h${run}v1h-${run}z`;
+      else {
+        // 角丸：となり（上下左右）に点がない角だけ丸める。横に続く分は、左はしと右はしの角だけ見ればよい
+        const e = c + run - 1, R = 0.5;
+        const tl = !on(c, r - 1) && !on(c - 1, r), bl = !on(c, r + 1) && !on(c - 1, r);
+        const tr = !on(e, r - 1) && !on(e + 1, r), br = !on(e, r + 1) && !on(e + 1, r);
+        d += `M${x + (tl ? R : 0)} ${y}H${x + run - (tr ? R : 0)}${tr ? `a${R} ${R} 0 0 1 ${R} ${R}` : ''}V${y + 1 - (br ? R : 0)}${br ? `a${R} ${R} 0 0 1 ${-R} ${R}` : ''}H${x + (bl ? R : 0)}${bl ? `a${R} ${R} 0 0 1 ${-R} ${-R}` : ''}V${y + (tl ? R : 0)}${tl ? `a${R} ${R} 0 0 1 ${R} ${-R}` : ''}z`;
+      }
+      c += run - 1;
+    }
+  }
+  // 目印（外わく 7×7・すき間 5×5・しん 3×3）。重なった所を交互に塗る（evenodd）ので、わく → 穴 → しん の順に重ねるだけでよい
+  const R = { square: [0, 0, 0], rounded: [2, 1.2, 0.9], circle: [3.5, 2.5, 1.5] }[o.eye] || [0, 0, 0];
+  for (const [ex, ey] of [[0, 0], [n - 7, 0], [0, n - 7]]) {
+    const x = ex + m, y = ey + m;
+    d += rrect(x, y, 7, R[0]) + rrect(x + 1, y + 1, 5, R[1]) + rrect(x + 2, y + 2, 3, R[2]);
+  }
+  return d;
+}
+// 下の文字の置き方（マスの数で）。入りきらないときは字を小さくする
+const CAP_FONT = '"Segoe UI","Yu Gothic UI","Meiryo","Hiragino Sans","Noto Sans JP",sans-serif';
+function captionLayout(q, o) {
+  const total = q.size + o.margin * 2;
+  if (!o.caption) return { total, height: total, cap: null };
+  const x = newCanvas(1, 1).getContext('2d');
+  x.font = `600 100px ${CAP_FONT}`;
+  const per = x.measureText(o.caption).width / 100 || 1; // 字の大きさ 1 あたりの幅
+  const size = Math.min(total * 0.075, (total - 2) / per);
+  const band = total * 0.075 * 1.9, top = total - Math.min(o.margin, 3) * 0.5; // 余白があるときは、少し QR に寄せる
+  return { total, height: top + band, cap: { size: n2(size), cy: n2(top + band * 0.45) } };
+}
+// 画像を置く四角（空けた四角の中に、半マスの余白をとって、形を変えずに収める）
+function logoRect(q, o) {
+  const box = logoBox(q, o);
+  if (!box) return null;
+  const avail = box.L - 1, k = Math.min(avail / o.logo.w, avail / o.logo.h), w = o.logo.w * k, h = o.logo.h * k, mid = o.margin + q.size / 2;
+  return { x: n2(mid - w / 2), y: n2(mid - h / 2), w: n2(w), h: n2(h) };
+}
+// グラデーションの始まりと終わり（マスの数で）
+function gradLine(q, o) {
+  const m = o.margin, n = q.size;
+  return o.grad === 'vert' ? [m, m, m, m + n] : [m, m, m + n, m + n];
 }
 function drawQr(canvas, q, cell, o) {
-  const total = q.size + o.margin * 2;
-  canvas.width = canvas.height = total * cell;
+  const lay = captionLayout(q, o), n = q.size, m = o.margin;
+  canvas.width = lay.total * cell; canvas.height = Math.round(lay.height * cell);
   const x = canvas.getContext('2d');
   x.clearRect(0, 0, canvas.width, canvas.height);
   if (!o.transparent) { x.fillStyle = o.bg; x.fillRect(0, 0, canvas.width, canvas.height); }
-  x.fillStyle = o.fg;
-  for (let r = 0; r < q.size; r++) {
-    for (let c = 0; c < q.size; c++) {
-      if (!q.get(c, r)) continue;
-      let run = 1; // 横に続く黒マスはまとめて塗る
-      while (c + run < q.size && q.get(c + run, r)) run++;
-      x.fillRect((c + o.margin) * cell, (r + o.margin) * cell, run * cell, cell);
-      c += run - 1;
-    }
+  x.save();
+  x.scale(cell, cell);
+  if (o.grad === 'none') x.fillStyle = o.fg;
+  else {
+    const g = o.grad === 'radial' ? x.createRadialGradient(m + n / 2, m + n / 2, 0, m + n / 2, m + n / 2, n * 0.71) : x.createLinearGradient(...gradLine(q, o));
+    g.addColorStop(0, o.fg); g.addColorStop(1, o.fg2);
+    x.fillStyle = g;
   }
+  x.fill(new Path2D(qrPath(q, o)), 'evenodd');
+  const lr = logoRect(q, o);
+  if (lr) { x.imageSmoothingQuality = 'high'; x.drawImage(o.logo.canvas, lr.x, lr.y, lr.w, lr.h); }
+  if (lay.cap) {
+    x.fillStyle = o.fg; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = `600 ${lay.cap.size}px ${CAP_FONT}`;
+    x.fillText(o.caption, lay.total / 2, lay.cap.cy);
+  }
+  x.restore();
   return canvas;
 }
+const xmlEsc = s => s.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 function toSvg(q, o) {
-  const total = q.size + o.margin * 2;
-  let d = '';
-  for (let r = 0; r < q.size; r++) {
-    for (let c = 0; c < q.size; c++) {
-      if (!q.get(c, r)) continue;
-      let run = 1;
-      while (c + run < q.size && q.get(c + run, r)) run++;
-      d += `M${c + o.margin} ${r + o.margin}h${run}v1h-${run}z`;
-      c += run - 1;
-    }
+  const lay = captionLayout(q, o), n = q.size, m = o.margin, H = n2(lay.height);
+  let defs = '', fill = o.fg;
+  if (o.grad !== 'none') {
+    const stops = `<stop offset="0" stop-color="${o.fg}"/><stop offset="1" stop-color="${o.fg2}"/>`;
+    if (o.grad === 'radial') defs = `<defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="${m + n / 2}" cy="${m + n / 2}" r="${n2(n * 0.71)}">${stops}</radialGradient></defs>`;
+    else { const [x1, y1, x2, y2] = gradLine(q, o); defs = `<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops}</linearGradient></defs>`; }
+    fill = 'url(#g)';
   }
-  const bg = o.transparent ? '' : `<rect width="${total}" height="${total}" fill="${o.bg}"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${total * 8}" height="${total * 8}" shape-rendering="crispEdges">${bg}<path d="${d}" fill="${o.fg}"/></svg>`;
+  const bg = o.transparent ? '' : `<rect width="${lay.total}" height="${H}" fill="${o.bg}"/>`;
+  // 角丸の点は、上下にとなり合うマスの間に細いすき間が見えることがあるので、ごく細いふちどりで埋める
+  const seam = o.dot === 'smooth' ? ` stroke="${fill}" stroke-width="0.03"` : '';
+  const lr = logoRect(q, o);
+  const img = lr ? `<image x="${lr.x}" y="${lr.y}" width="${lr.w}" height="${lr.h}" preserveAspectRatio="xMidYMid meet" href="${o.logo.url}" xlink:href="${o.logo.url}"/>` : '';
+  const cap = lay.cap ? `<text x="${lay.total / 2}" y="${lay.cap.cy}" font-size="${lay.cap.size}" font-weight="600" font-family="${xmlEsc(CAP_FONT)}" text-anchor="middle" dominant-baseline="central" fill="${o.fg}">${xmlEsc(o.caption)}</text>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${lay.total} ${H}" width="${lay.total * 8}" height="${n2(H * 8)}"${isPlain(o) ? ' shape-rendering="crispEdges"' : ''}>${defs}${bg}<path d="${qrPath(q, o)}" fill="${fill}" fill-rule="evenodd"${seam}/>${img}${cap}</svg>`;
+}
+
+/* ---------- 読み取りテスト（できた QR コードを、このアプリの「QRコード読み取り」と同じしくみで読んでみる） ---------- */
+let testTimer = 0;
+function scheduleTest() {
+  clearTimeout(testTimer);
+  $('#test').hidden = true;
+  if (current) testTimer = setTimeout(runTest, 350);
+}
+function runTest() {
+  if (!current) return;
+  const o = opts(), q = current.q, total = q.size + o.margin * 2;
+  // スマホで少し離れて撮ったくらいの大きさ（1マス 4〜6 画素）で試す。透明な背景は白い紙の上として
+  const c = drawQr(newCanvas(1, 1), q, Math.max(4, Math.min(6, Math.floor(600 / total))), o);
+  const t = newCanvas(c.width, c.height), x = t.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#fff'; x.fillRect(0, 0, t.width, t.height); x.drawImage(c, 0, 0);
+  const reads = cv => { try { return QRRead.scan(cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height)).some(r => r.text === current.text); } catch (e) { console.warn(e); return false; } };
+  const ok = reads(t);
+  // 小さく印刷したとき・遠くから撮ったとき（1マス 2.2 画素くらい）でも読めるか
+  const k = total * 2.2 / t.width, small = ok && (k >= 1 || reads(downscale(t, Math.round(t.width * k), Math.round(t.height * k), '#fff')));
+  const el = $('#test');
+  el.className = 'test ' + (small ? 'ok' : 'ng');
+  el.textContent = small ? '✓ 読み取りテスト：読めました' + (isPlain(o) ? '' : '（飾りつきなので、使う前にスマホのカメラでも一度試すと安心です）')
+    : ok ? '△ 読み取りテスト：ふつうの大きさなら読めますが、小さく印刷したり遠くから読んだりすると読めないことがあります。大きめに使うか、目印や点の形を「四角」に近づけてください。'
+    : '⚠ 読み取りテスト：読めませんでした。色を濃くする・画像を小さくする・形を「四角」に戻す、を試してください。';
+  el.hidden = false;
 }
 
 // 色の明るさ（0〜1）とコントラスト比
@@ -210,16 +384,62 @@ function render() {
   current = q ? { q, text, label } : null;
   $('#qr').hidden = !q; $('#empty').hidden = !!q;
   for (const id of ['savePng', 'saveSvg', 'copy', 'share']) $('#' + id).disabled = !q;
+  $('#fg2Row').hidden = o.grad === 'none';
   if (q) {
-    drawQr($('#qr'), q, Math.max(1, Math.floor(520 / (q.size + o.margin * 2))), o);
-    $('#info').textContent = `${q.size}×${q.size} マス（バージョン ${q.version}）・保存すると約 ${pngCell(q, o) * (q.size + o.margin * 2)}px`;
-    const lf = luminance(o.fg), lb = luminance(o.bg), ratio = (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05);
+    // 画面の画素にだいたい合う大きさで描く（丸い形がなめらかに見えるように）
+    drawQr($('#qr'), q, Math.max(2, Math.ceil(260 * (window.devicePixelRatio || 1) / (q.size + o.margin * 2))), o);
+    $('#info').textContent = `${q.size}×${q.size} マス（バージョン ${q.version}）・保存すると約 ${pngCell(q, o) * (q.size + o.margin * 2)}px` + (o.logo ? '・画像入りなので汚れへの強さは「高い」' : '');
+    // 模様の色（グラデーションなら、うすいほうの色）と背景の色のちがいを見る
+    const lf = o.grad === 'none' ? luminance(o.fg) : Math.max(luminance(o.fg), luminance(o.fg2));
+    const lb = luminance(o.bg), ratio = (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05);
     if (lf > lb && !o.transparent) warn.push('模様の色が背景より明るいと、読み取れないアプリがあります。模様は濃い色がおすすめです。');
     else if (ratio < 3) warn.push('模様と背景の色が近いため、読み取りにくいかもしれません。');
     if (o.margin < 2) warn.push('余白が狭いと読み取りにくくなります。まわりに白い部分がない場所に貼るなら「標準」を選んでください。');
     if (q.size > 77) warn.push('模様が細かいので、小さく印刷すると読み取りにくくなります。');
   } else $('#info').textContent = '';
   $('#warn').hidden = !warn.length; $('#warn').textContent = warn.join(' ');
+  scheduleTest();
+}
+
+/* ---------- まん中の画像 ---------- */
+const LOGO_KEY = 'qr-logo-v1';
+function setLogo(canvas, remember) {
+  logo = canvas ? { canvas, w: canvas.width, h: canvas.height, url: canvas.toDataURL('image/png') } : null;
+  $('#logoThumb').hidden = $('#logoDel').hidden = !logo;
+  if (logo) $('#logoThumb').src = logo.url;
+  $('#logoPick').textContent = logo ? '画像を変える' : '画像を選ぶ';
+  if (remember) {
+    try { if (logo) localStorage.setItem(LOGO_KEY, logo.url); else localStorage.removeItem(LOGO_KEY); } catch (e) { /* 大きすぎて覚えられなくても、今は使える */ }
+  }
+}
+$('#logoPick').addEventListener('click', () => $('#logoFile').click());
+$('#logoFile').addEventListener('change', async () => {
+  const f = $('#logoFile').files[0];
+  $('#logoFile').value = '';
+  if (!f) return;
+  try {
+    const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' });
+    const s = Math.min(1, 400 / Math.max(bmp.width, bmp.height)); // まん中に小さく入るだけなので、400 画素あれば十分
+    const c = downscale(bmp, Math.max(1, Math.round(bmp.width * s)), Math.max(1, Math.round(bmp.height * s)));
+    bmp.close();
+    setLogo(c, true); render();
+  } catch (e) { toast('この画像は読み込めませんでした'); }
+});
+$('#logoDel').addEventListener('click', () => { setLogo(null, true); render(); });
+$('#decoReset').addEventListener('click', () => {
+  const f = form.elements;
+  f.dot.value = 'square'; f.eye.value = 'square'; f.grad.value = 'none'; f.caption.value = '';
+  setLogo(null, true); render(); saveSettings();
+  toast('ふつうの QR コードに戻しました');
+});
+// 前に選んだ画像を読み直す
+function loadLogo() {
+  let url = null;
+  try { url = localStorage.getItem(LOGO_KEY); } catch (e) { /* なし */ }
+  if (!url) return;
+  const img = new Image();
+  img.onload = () => { const c = newCanvas(img.naturalWidth, img.naturalHeight); c.getContext('2d').drawImage(img, 0, 0); setLogo(c, false); $('#deco').open = true; render(); };
+  img.src = url;
 }
 const pngCell = (q, o) => Math.max(1, Math.round(o.px / (q.size + o.margin * 2)));
 
@@ -254,20 +474,23 @@ $('#showPw').addEventListener('click', () => {
 function saveSettings() {
   try {
     const f = form.elements;
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ kind: f.kind.value, ecl: f.ecl.value, fg: f.fg.value, bg: f.bg.value, transparent: f.transparent.checked, margin: f.margin.value, px: f.px.value }));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ kind: f.kind.value, ecl: f.ecl.value, fg: f.fg.value, bg: f.bg.value, transparent: f.transparent.checked, margin: f.margin.value, px: f.px.value,
+      dot: f.dot.value, eye: f.eye.value, grad: f.grad.value, fg2: f.fg2.value, logoSize: f.logoSize.value })); // 下の文字は覚えない
   } catch (e) { /* 保存できなくても動作には影響なし */ }
 }
 function loadSettings() {
   try {
     const d = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'), f = form.elements;
-    for (const k of ['kind', 'ecl', 'fg', 'bg', 'margin', 'px']) if (d[k] != null) f[k].value = d[k];
+    for (const k of ['kind', 'ecl', 'fg', 'bg', 'margin', 'px', 'dot', 'eye', 'grad', 'fg2', 'logoSize']) if (d[k] != null) f[k].value = d[k];
     if (d.transparent != null) f.transparent.checked = d.transparent;
+    if (f.dot.value !== 'square' || f.eye.value !== 'square' || f.grad.value !== 'none') $('#deco').open = true; // 飾りを使っているときは、開いて見せる
   } catch (e) { /* 初回やブロック時は既定値のまま */ }
 }
 form.addEventListener('input', () => { render(); saveSettings(); });
 form.addEventListener('change', () => { render(); saveSettings(); });
 
 loadSettings();
+loadLogo();
 render();
 </script>
 </body>

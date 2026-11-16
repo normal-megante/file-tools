@@ -39,10 +39,12 @@ a.tool:hover{border-color:var(--accent);transform:translateY(-1px)}
     </div>
   </div>
 
+  <div class="recent" id="recent" hidden style="margin-bottom:14px"></div>
+
   <div class="menu">
     <a class="tool" href="view.html">
       <span class="ti" style="--c:#0f8a8a"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M7 15s1.8-3 5-3 5 3 5 3-1.8 3-5 3-5-3-5-3z"/><circle cx="12" cy="15" r="1"/></svg></span>
-      <span><b>ファイルを見る</b><small>PDF・Word・Excel・PowerPoint・画像・文章（CSV など）・動画・音声・ZIP の中身を表示。スマホの「共有」からも。広告なし</small></span>
+      <span><b>ファイルを見る</b><small>PDF・Word・Excel・PowerPoint・画像・文章（CSV など）・動画・音声・ZIP の中身を表示。スマホの「共有」からも。一度開いたファイルは、この画面の上に並んですぐ開けます。広告なし</small></span>
     </a>
     <a class="tool" href="image-to-pdf.html">
       <span class="ti" style="--c:#e5534b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><circle cx="10" cy="13" r="1.5"/><path d="m20 17-3-3-6 6"/></svg></span>
@@ -103,8 +105,13 @@ a.tool:hover{border-color:var(--accent);transform:translateY(-1px)}
 </div>
 
 <script src="js/common.js"></script>
+<script src="js/recent.js"></script>
 <script>
 'use strict';
+// 最近開いたファイル：タップしたら「ファイルを見る」でそのまま開く
+const showRecent = () => Recent.render($('#recent'), { onOpen: r => { location.href = 'view.html?recent=' + r.id; } });
+showRecent();
+window.addEventListener('pageshow', e => { if (e.persisted) showRecent(); }); // 「もどる」で帰ってきたときも新しくする
 // Chrome・Edge（PC と Android）では「アプリとして追加」ボタンを出す
 let installEvent = null;
 window.addEventListener('beforeinstallprompt', e => {

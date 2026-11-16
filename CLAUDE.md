@@ -28,7 +28,7 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
 
 | ファイル | 内容 |
 | --- | --- |
-| `index.html` | メニュー。「アプリとして追加」ボタン |
+| `index.html` | メニュー。上に「最近開いたファイル」。「アプリとして追加」ボタン |
 | `image-to-pdf.html` | 画像 → PDF（JPEG はそのまま埋め込み、用紙・余白・向き・画質・白黒・1つ／別々） |
 | `image.html` | 画像の変換・圧縮（JPEG/PNG/WebP、画質、ファイルサイズ上限、縮小、回転・反転・切り抜き、ZIP 保存） |
 | `qr.html` | QR コード作成（URL・文章、Wi-Fi、連絡先。PNG / SVG 保存、コピー、共有） |
@@ -49,6 +49,7 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
 | `js/xlsx.js` | Excel（.xlsx）を読む（自作。`Xlsx.open(zip)` → `book`：`sheets`・`style(i)`・`text(cell, style, fit)`・`sheet(i)` → 列の幅・行の高さ・セル・結合・固定・メモ・リンク・図の場所・条件付き書式の結果 `sh.cf`）。条件付き書式の式の小さな計算機 `Xlsx.Formula`。`js/drawingml.js`・`js/numfmt.js` を先に読む |
 | `js/xlgrid.js` | Excel のシートを描く（自作。`XlGrid.create(host, book, sh, { zoom, onSelect, onZoom })`）。見えている所だけ 512px 四方の canvas に描く。固定した行と列・選んだセル・矢印キー・ピンチ・Ctrl＋ホイール。図は `js/drawingml.js`、グラフは `js/chart.js` |
 | `js/chart.js` | Office のグラフを SVG で描く（自作。`OChart.render(グラフの XML の場所, { P, theme, map, w, h, host })` → SVG、`OChart.chartPathOf(graphicData, rels)`）。Excel（シートの中・グラフのシート）・PowerPoint・Word が使う。`js/drawingml.js` を先に読む |
+| `js/recent.js` | 最近開いたファイル（`Recent.add(file, name)`・`list()`・`get(id)`・`pin(id, on)`・`remove(id)`・`render(host, { onOpen })`・`toFile(記録)`・`isOff()` / `setOff()`）。「ファイルを見る」で開いたファイルの写しを IndexedDB `file-tools-recent` にしまい、`index.html` と `view.html` に並べる。見た目（`.recent`・`.rc-*`）は `common.css` |
 | `css/common.css` | 全ページ共通の見た目 |
 | `js/common.js` | 共通の部品（ファイル受け取り、画像一覧 `ImageList`、縮小 `downscale`、ZIP 作成、保存・共有など） |
 | `js/pdf.js` | PDF 作成の共通部品（`buildPdf`、JPEG そのまま埋め込み、Flate 圧縮、白黒 1 ビット `bitonalFromCanvas`、用紙の配置） |
@@ -77,6 +78,26 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
 - manifest の `id` は `"file-tools/"`。`"./"` にすると、Chrome は id をサイトのいちばん上（`ユーザー名.github.io/`）として読むので、同じ github.io に置いたほかのアプリ（単語帳・電卓）と同じアプリとみなされ「すでにインストールされています」になった（2026-11-09 に直した）。id を変えると、Chrome は別の新しいアプリとみなす（前のアイコンには manifest の変更が届かなくなる。データはサイトごとなので残る）。
 - 設定は `localStorage` に保存（`img2pdf-settings-v1`、`image-convert-settings-v1`、`qr-settings-v1`、`scan-settings-v1`、`pdf-pages-settings-v1`、`pdf-image-settings-v1`、`pdf-compress-settings-v1`、`pdf-write-settings-v1`、`media-settings-v1`、`gif-settings-v1`）。QR の入力内容は保存しない。
 - 注意点（制限・落とし穴）は、その機能のすぐそばに短く書く（ユーザーの希望）。まとめて遠くに書かない。
+- `common.css` の `.check` は、PDF のページのカードの右上に出す丸い印（`position:absolute`）。ふつうのチェック欄にこの名前を使うと、右上に飛んで横スクロールができる（QR コード作成で起きた。2026-11-16 に `.qchk` へ）。チェック欄は `.chk`（scan・view）か `.qchk`（qr）。
+
+### 最近開いたファイル（`js/recent.js`）
+
+- ユーザーの声（2026-11-16）：「ファイルを見る」は開くまでの手数が多い。よく使うものをツール箱からそのまま開きたい。→ 開いたファイルの写し（Blob）を IndexedDB にしまい、最初の画面（`index.html`）の上と `view.html` に並べる。タップで `view.html?recent=番号`。
+- 写しをしまう理由：Android の Chrome では、元のファイルの場所を覚えておく仕組み（File System Access のハンドル）をあてにできないため。だから元を書きかえても写しは古いまま（一覧の下に注意書き）。
+- しまうのは `addFiles` で開いたもの（選ぶ・ドロップ・共有・一覧から）。ZIP の中から開いたもの、見られない種類（空・不明・こわれた・古い Office）はしまわない。同じ名前・同じ大きさは 1 つにまとめて、いちばん上へ。
+- 上限：固定（☆）していないものは新しい 8 個・合計 300MB まで、1 つ 100MB をこえるものはしまわない。固定したものは自動では消えない（固定のとき `navigator.storage.persist()` を頼む）。
+- 「開いたファイルを残す」のチェック（`view.html`）を切ると、新しくはしまわない（`localStorage` の `file-tools.recent.off`）。
+- `view.html` では、ファイルを見ているあいだは一覧を隠す（全部閉じると出る）。
+- 候補だったが入れなかったもの（ユーザーが選ばなかった）：最初の画面の「ファイルを開く」ボタン、アイコン長押しの近道（manifest の shortcuts）、PC の「このアプリで開く」（file_handlers）。
+
+### QR コード作成の飾りつけ（`qr.html`）
+
+- 初めは何も飾らない（いちばん読みやすい、これまでと同じ QR）。飾りは閉じた「飾りつけ」の中（ユーザーの希望：読みやすさが第一、オリジナリティも用意）。
+- 形は「1 マス＝1」の SVG のパスで 1 回だけ作り（`qrPath`）、画面は `Path2D` で、SVG はそのまま使う（塗りは evenodd）。点の形：四角・角丸（となりに点がない角だけ丸める）・丸。目印（すみの 3 つ）の形：四角・角丸・丸。
+- グラデーション（ななめ・上から下・まん中から外へ）、下の文字（入りきらなければ小さく。覚えない）。
+- まん中の画像：空ける四角は奇数マス（QR の大きさが奇数なので、まん中にそろう）で、その中の点は描かない。入れているあいだは誤り訂正を H にする。画像は長い辺 400 に縮めて PNG のデータ URL で `localStorage` の `qr-logo-v1` に覚える。SVG には `<image>` で埋め込む。
+- 読み取りテスト：作るたびに、できた絵を `js/qrread.js` で読む（1 マス 4〜6 画素と、小さく印刷したとき用の 2.2 画素）。読めなければ注意、小さいときだけ読めなければ「△」。
+- 確かめた（2026-11-16）：点 3 × 目印 3 × グラデーション × 画像あり・なし × 文字の長さ 2 通りの 72 枚を zxing-cpp で読んだ。512px では全部読めた。180px に縮めると、細かい QR（バージョン 14）で目印が「丸」のものだけ 6 枚読めなかった（四角・角丸は全部読めた）。自作の読み取りは zxing-cpp より丸い目印に強いので、テストが「読めました」でも安心しきれない → 画面の説明に「目印の丸は読み取りにくくなる」「スマホのカメラでも試す」と書いた。
 
 ### PDF のページ整理（`js/pdfdoc.js` と pdf.js）
 
@@ -408,6 +429,13 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
         - ついでに直した：セルが 1 つもないシート（グラフだけを置いたシート）が真っ白だった（③-1 からの不具合）。
         - 確認済み：Excel のグラフ 49 種（大きさ・凡例の位置・題名・軸の題名・データラベル・円・日付など）を Excel の絵と並べて、グラフの枠の位置がほぼ 1〜2pt 以内。PowerPoint の書き出し（python-pptx で作ったもの）、Word の PDF と並べて、ほぼ同じ。画面で pptx・docx・xlsx（グラフのシートも）を開いてエラーなし、スマホ幅で横にはみ出さない。
         - 未確認：実機のスマホ、ユーザーの本物のファイルのグラフ（いろいろな作り方のもの）。
+9. ✅ **使ってみての直し**（2026-11-16、ユーザーの声から）
+   - ファイルを見る：最近開いたファイル（最初の画面からタップ 1 回、☆で固定、× で消す、残さない設定）。`js/recent.js`。
+   - スキャン補正：1 枚ずつの調整。写真をタップした「仕上がりの確認」で、その 1 枚だけカラー / グレー / 白黒 / 補正なし・線の濃さ・自動で濃く・細い線を太く（`it.own`、`optsFor`）。「全部の写真をこの設定にする」「全体の設定にもどす」。カードに「この1枚だけ設定を変えています」。画像で保存するときは 1 枚ごとに白黒なら PNG。右の設定は全体用のまま。
+   - QR コード作成：横スクロールの不具合（`.check` の名前のぶつかり）を直した。飾りつけ（点と目印の形・グラデーション・まん中の画像・下の文字）と読み取りテスト。
+   - sw CACHE v17。
+   - 確認済み：上のテスト（QR は zxing-cpp でも）。スキャンは合成写真 3 枚で、1 枚だけ白黒 → カードと保存（JPEG・PNG・JPEG、PDF）に反映、全部に適用、もどす。最近開いたファイルは、しまう・固定・一覧から開く・9 個目から消える・残さない設定。どのページもスマホ幅で横にはみ出さない。
+   - 未確認：実機のスマホ（大きなファイルをしまう速さ、飾った QR を本物のカメラで読む）。
 
 ## 公開
 
