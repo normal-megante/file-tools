@@ -24,9 +24,10 @@
 .sh-box canvas{touch-action:none}
 .sh-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .3s}
 .sh-flash.on{opacity:.8;transition:none}
-.sh-top{position:absolute;top:0;left:0;right:0;padding:10px 14px 18px;background:linear-gradient(rgba(0,0,0,.6),transparent);text-align:center;pointer-events:none}
-.sh-status{font-size:15px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.6)}
-.sh-note{font-size:11.5px;opacity:.85;margin-top:3px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+/* 上の説明は映像に重ねず、黒い帯に（白い紙の上だと白い字が読めないため）。行数が変わっても映像がはねないよう、高さを決めておく */
+.sh-top{flex:none;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;background:#000;text-align:center}
+.sh-status{font-size:16.5px;font-weight:700;line-height:1.4;min-height:1.4em}
+.sh-note{font-size:12.5px;line-height:1.5;opacity:.8;margin-top:2px;min-height:3em}
 .sh-bar{flex:none;display:flex;align-items:center;gap:10px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:#000}
 .sh-side{flex:1 1 0;display:flex;gap:8px;align-items:center;min-width:0}
 .sh-side.right{justify-content:flex-end}
@@ -38,7 +39,19 @@
 .sh-shutter:active::after{transform:scale(.9)}
 .sh-shutter:disabled{opacity:.5}
 .sh-shutter svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none;z-index:1}
-.sh-last{width:46px;height:46px;border-radius:8px;border:2px solid #fff;background:#333;flex:none;object-fit:cover}
+.sh-last{width:52px;height:52px;border-radius:8px;border:2px solid #fff;background:#333;flex:none;cursor:pointer}
+/* 撮った写真の確認（カメラの画面全体に重ねる） */
+.sh-review{position:absolute;inset:0;z-index:3;background:#000;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+.sh-review[hidden]{display:none}
+.sh-rv-stage{flex:1 1 0;min-height:0;position:relative;display:flex;align-items:center;justify-content:center}
+.sh-rv-stage img{width:100%;height:100%;object-fit:contain;display:block}
+.sh-rv-stage .spin{position:absolute}
+.sh-rv-text{margin:10px 2px 0;font-size:13.5px;line-height:1.6;color:#e8e8e8;text-align:center}
+.sh-rv-text b{color:#ffb44d;font-weight:600}
+.sh-rv-btns{display:flex;gap:8px;margin-top:10px}
+.sh-rv-btns .sh-btn{flex:1 1 0;padding:13px 6px;font-size:15px;border-radius:12px;white-space:normal}
+.sh-rv-btns .sh-btn[hidden]{display:none}
+.sh-rv-btns .main{flex-grow:1.5;background:#2f6fed}
 .thumb{cursor:zoom-in}
 .card .note.bad{color:var(--warn)}
 /* 四隅を合わせる窓・仕上がりの確認 */
@@ -47,7 +60,22 @@
 .ce-wrap canvas.main{display:block;max-width:100%;max-height:min(66vh,720px);touch-action:none}
 .loupe{position:absolute;width:120px;height:120px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.45);pointer-events:none;background:#000}
 .ce-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line)}
-.pv-stage canvas{display:block;max-width:100%;max-height:min(70vh,760px);background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+/* 仕上がりの確認：窓を画面の高さいっぱいにして、絵は残りの場所に収める（大きさは fitPreview で決める）。タップで拡大 */
+#preview .modal-box{height:min(100%,1000px)}
+#pvTitle{white-space:nowrap}
+#pvName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pv-stage{flex:1 1 0;padding:10px;overflow:hidden;touch-action:pan-y pinch-zoom}
+.pv-stage.zoom{overflow:auto;display:block;touch-action:auto}
+.pv-stage canvas{display:block;flex:none;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:zoom-in}
+.pv-stage.zoom canvas{cursor:zoom-out;margin:0 auto}
+@media (max-width:600px){
+  #preview{padding:0}
+  #preview .modal-box{height:100%;border-radius:0}
+  #preview .modal-head{padding:10px 12px}
+  #preview .pv-tools{padding:8px 12px;gap:6px 10px}
+  #preview .pv-own{padding:6px 12px}
+  #preview .modal-foot{padding:8px 12px;gap:6px}
+}
 .pv-busy{position:absolute;inset:0;display:grid;place-items:center}
 .pv-tools .range{flex:1 1 270px;display:flex;align-items:center;gap:8px;margin:0}
 .pv-tools .range input{flex:1;min-width:80px}
@@ -56,9 +84,6 @@
 .chk input{accent-color:var(--accent);width:18px;height:18px;margin:0;flex:none}
 .pv-tools .chk{margin:0}
 .pv-tools .seg{flex:1 1 270px}
-/* スマホでは下のつまみが場所をとるので、絵を少し小さめに（それでも入りきらなければ、絵の所だけスクロール） */
-.pv-stage{overflow:auto}
-@media (max-width:600px){.pv-stage canvas{max-height:46vh}}
 .pv-own{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 16px;border-top:1px solid var(--line);font-size:12.5px}
 .pv-own .state{flex:1 1 200px;color:var(--muted)}
 .pv-own .state.on{color:var(--ok);font-weight:600}
@@ -85,7 +110,7 @@
       <div class="cam">
         <button type="button" class="primary" id="shootBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></svg>カメラで撮る（自動シャッター）</button>
         <button type="button" class="btn" id="camBtn">スマホのカメラアプリで撮る</button>
-        <p class="note" id="camNote">書類が枠に入って、スマホが止まり、ピントが合うと自動で撮ります。シャッターボタンでも、押したときの揺れがおさまってから撮ります。ぶれていたら自動でもう一度撮るので、ぶれにくくなります（1枚に数秒かかることがあります）。続けて何枚でも撮れます。暗い所や細かい字は、スマホのカメラアプリのほうがきれいに撮れることもあります。</p>
+        <p class="note" id="camNote">書類の4つのふちが全部写って、スマホが止まり、ピントが合うと自動で撮ります。シャッターボタンでも、押したときの揺れがおさまってから撮ります。ぶれていたら自動でもう一度撮るので、ぶれにくくなります（1枚に数秒かかることがあります）。撮るたびに仕上がりが大きく出るので、確かめて撮り直せます。続けて何枚でも撮れます。暗い所や細かい字は、スマホのカメラアプリのほうがきれいに撮れることもあります。</p>
         <input type="file" id="cam" accept="image/*" capture="environment" hidden>
       </div>
 
@@ -194,26 +219,36 @@
 
 <!-- ページの中のカメラ（自動シャッター） -->
 <div class="shoot" id="shoot" hidden role="dialog" aria-modal="true" aria-label="カメラで撮る">
+  <div class="sh-top">
+    <div class="sh-status" id="shStatus">カメラを準備しています…</div>
+    <div class="sh-note" id="shNote"></div>
+  </div>
   <div class="sh-view" id="shView">
     <div class="sh-box" id="shBox">
       <video id="shVideo" playsinline muted></video>
       <canvas id="shOverlay" width="1" height="1"></canvas>
       <div class="sh-flash" id="shFlash"></div>
     </div>
-    <div class="sh-top">
-      <div class="sh-status" id="shStatus">カメラを準備しています…</div>
-      <div class="sh-note" id="shNote">止めて持つと自動で撮ります。ぶれていたら、もう一度撮ります。</div>
-    </div>
   </div>
   <div class="sh-bar">
     <div class="sh-side">
       <button type="button" class="sh-btn" id="shDone">完了</button>
-      <canvas class="sh-last" id="shLast" width="46" height="46" hidden></canvas>
+      <canvas class="sh-last" id="shLast" width="104" height="104" hidden role="button" aria-label="最後に撮った写真を確認"></canvas>
     </div>
     <button type="button" class="sh-shutter" id="shShutter" aria-label="撮る"><svg viewBox="0 0 76 76" aria-hidden="true"><circle id="shRing" cx="38" cy="38" r="36" fill="none" stroke="#2f6fed" stroke-width="5" stroke-dasharray="226.2" stroke-dashoffset="226.2" stroke-linecap="round"/></svg></button>
     <div class="sh-side right">
       <button type="button" class="sh-btn" id="shTorch" aria-pressed="false" hidden>ライト</button>
       <button type="button" class="sh-btn" id="shAuto" aria-pressed="true">自動</button>
+    </div>
+  </div>
+  <!-- 撮った写真の確認 -->
+  <div class="sh-review" id="shReview" hidden>
+    <div class="sh-rv-stage"><img id="shRvImg" alt="撮った写真の仕上がり"><div class="spin" id="shRvSpin" hidden></div></div>
+    <p class="sh-rv-text" id="shRvText"></p>
+    <div class="sh-rv-btns">
+      <button type="button" class="sh-btn" id="shRvRetake">撮り直す</button>
+      <button type="button" class="sh-btn" id="shRvDone">完了</button>
+      <button type="button" class="sh-btn main" id="shRvNext">次のページを撮る</button>
     </div>
   </div>
 </div>
@@ -340,14 +375,51 @@ function blurAtStd(it) {
 async function rateShot(file) {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
   try {
-    const w = bmp.width, h = bmp.height, s = Math.min(1, 480 / Math.max(w, h));
-    const det = downscale(bmp, Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s)));
-    const r = Scan.detectDocument(det.getContext('2d').getImageData(0, 0, det.width, det.height));
-    const quad = r.quad.map(([x, y]) => [x / det.width, y / det.height]);
-    det.width = det.height = 0;
+    const w = bmp.width, h = bmp.height;
+    let quad;
+    if (file.scanHint) quad = file.scanHint.quad; // 撮影中に見つけた四隅（ぶれを測るだけなので、それで十分）
+    else {
+      const s = Math.min(1, 480 / Math.max(w, h));
+      const det = downscale(bmp, Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s)));
+      const r = Scan.detectDocument(det.getContext('2d').getImageData(0, 0, det.width, det.height));
+      quad = r.quad.map(([x, y]) => [x / det.width, y / det.height]);
+      det.width = det.height = 0;
+    }
     const b = measurePhotoBlur(bmp, quad);
     return b.ok ? blurAtStd({ blur: b.blur, quad, w, h }) : 0;
   } finally { bmp.close(); }
+}
+
+/* ---------- カメラで撮った写真の四隅 ---------- */
+// 撮影中の画面で見つけた四隅（hint.quad。写真の上の割合）を手がかりにする。
+// 写真は撮影中の画面より広く写るので、写真全体から探すと机の上の別の物を選ぶことがある。
+//   ① 写真全体で見つけたものが hint に近ければ、それを使う
+//   ② hint のまわりだけを切り出して探し直し、近くで見つかれば、それを使う（細かく合う）
+//   ③ どちらもだめなら hint のまま（撮影中に枠が合っていたので）
+// src は写真の縮小版（canvas）、whole は写真全体で探した結果（割合）
+function quadFromHint(src, hint, whole) {
+  const H = hint.quad, near = (q, tol) => q.every((p, i) => Math.hypot(p[0] - H[i][0], p[1] - H[i][1]) < tol);
+  if (whole.found && !whole.borders && near(whole.quad, 0.035)) return whole.quad;
+  const xs = H.map(p => p[0]), ys = H.map(p => p[1]);
+  const m = 0.12 * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const x0 = Math.max(0, Math.min(...xs) - m), x1 = Math.min(1, Math.max(...xs) + m);
+  const y0 = Math.max(0, Math.min(...ys) - m), y1 = Math.min(1, Math.max(...ys) + m);
+  const cw = (x1 - x0) * src.width, ch = (y1 - y0) * src.height, s = Math.min(1, 480 / Math.max(cw, ch));
+  if (cw >= 16 && ch >= 16) {
+    const c = newCanvas(Math.max(16, Math.round(cw * s)), Math.max(16, Math.round(ch * s))), x = c.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(src, x0 * src.width, y0 * src.height, cw, ch, 0, 0, c.width, c.height);
+    const r = Scan.detectDocument(x.getImageData(0, 0, c.width, c.height));
+    const W = c.width, Hh = c.height;
+    c.width = c.height = 0;
+    if (r.found && !r.borders) {
+      const q = r.quad.map(([px, py]) => [x0 + px / W * (x1 - x0), y0 + py / Hh * (y1 - y0)]);
+      if (near(q, 0.035)) return q;
+    }
+  }
+  // 撮影中の画面と写真の写り方がうまく見比べられなかったときは、写真全体で見つけたものを優先
+  if (hint.trust < 0.5 && whole.found && !whole.borders) return whole.quad;
+  return H.map(p => [Math.min(1, Math.max(0, p[0])), Math.min(1, Math.max(0, p[1]))]);
 }
 
 /* ---------- 写真の一覧 ---------- */
@@ -363,10 +435,12 @@ class ScanList extends ImageList {
       const ds = Math.min(1, 480 / Math.max(it.w, it.h));
       const det = downscale(it.mid, Math.max(1, Math.round(it.w * ds)), Math.max(1, Math.round(it.h * ds)));
       const r = Scan.detectDocument(det.getContext('2d').getImageData(0, 0, det.width, det.height));
-      it.found = r.found;
-      it.autoQuad = r.quad.map(([x, y]) => [x / det.width, y / det.height]);
-      it.quad = it.autoQuad.map(p => [...p]);
+      const whole = { found: r.found, borders: r.borders || 0, quad: r.quad.map(([x, y]) => [x / det.width, y / det.height]) };
       det.width = det.height = 0;
+      const hint = it.file.scanHint;
+      if (hint) { it.autoQuad = quadFromHint(it.mid, hint, whole); it.found = true; }
+      else { it.autoQuad = whole.quad; it.found = r.found; }
+      it.quad = it.autoQuad.map(p => [...p]);
       try { const b = measurePhotoBlur(bmp, it.quad); it.blur = b.ok ? b.blur : 0; } catch (e) { it.blur = 0; }
       bmp.close();
       it.status = 'ok';
@@ -400,17 +474,22 @@ class ScanList extends ImageList {
     n.hidden = !n.childNodes.length;
     n.classList.toggle('bad', noEdge || blurry);
   }
-  // 撮り直した写真を、同じ場所に入れ替える
+  // 撮り直した写真を、同じ場所に入れ替える。新しい項目をすぐ返す（読み込みが終わるのは it.loaded）
   replace(old, file) {
     const i = this.items.indexOf(old);
-    if (i < 0) return this.add([file]);
+    if (i < 0) { const p = this.add([file]); return { loaded: p.then(a => a[0]) }; }
     const it = { id: ++this.seq, file, name: file.name, size: file.size, rot: 0, flip: false, crop: null, status: 'loading', own: old.own || null };
     this.items.splice(i, 1, it);
     this.grid.insertBefore(this.makeCard(it), old.el);
     old.el.remove();
     if (old.mid) old.mid.width = old.mid.height = 0;
     this.refresh();
-    return this.load(it);
+    it.loaded = this.load(it).then(() => it);
+    return it;
+  }
+  remove(it) {
+    super.remove(it);
+    if (it.mid) it.mid.width = it.mid.height = 0;
   }
   drawThumb(it) {
     if (!it.mid) return;
@@ -431,15 +510,37 @@ setupFileInput({
 });
 $('#camBtn').addEventListener('click', () => { if (!state.busy) $('#cam').click(); });
 $('#cam').addEventListener('change', () => { list.add([...$('#cam').files]); $('#cam').value = ''; });
-// ページの中のカメラ（自動シャッター）。replaceIt を渡すと「撮り直し」：1枚撮ったら、その写真と入れ替える
+// ページの中のカメラ（自動シャッター）。replaceIt を渡すと「撮り直し」：1枚撮ったら、その写真と入れ替える。
+// 撮るたびに、仕上がりの絵と「撮り直す」ときの戻し方をカメラに返す（カメラが確認の画面に出す）
 function openShooter(replaceIt) {
   if (state.busy) return;
   if (!CAN_SHOOT) { $('#cam').click(); return; }
+  let target = replaceIt; // 撮り直しのとき、入れ替える相手（撮り直すたびに新しいほうになる）
   ScanCam.open({
     single: !!replaceIt,
     rate: rateShot, warn: BLUR_WARN,
-    onShot: file => (replaceIt && list.items.includes(replaceIt) ? list.replace(replaceIt, file) : list.add([file])),
+    onShot: async file => {
+      if (target) {
+        const old = target, oldFile = old.file, r = list.items.includes(old) ? list.replace(old, file) : null;
+        if (!r) { const [it] = await list.add([file]); return shotReview(it, () => list.remove(it)); }
+        if (r.id) target = r;
+        const it = await r.loaded;
+        // 撮り直す → 前の写真に戻す（そのあとに撮った写真は、また入れ替える）
+        return shotReview(it, () => { if (list.items.includes(it)) { const back = list.replace(it, oldFile); if (back.id) target = back; } });
+      }
+      const [it] = await list.add([file]);
+      return shotReview(it, () => { if (list.items.includes(it)) list.remove(it); });
+    },
   });
+}
+// 撮った写真の確認に出す仕上がり（カードと同じ補正。大きめ）
+async function shotReview(it, undo) {
+  if (!it || it.status !== 'ok') return { image: null, text: '写真を読み込めませんでした。撮り直してください。', undo };
+  const bmp = await decodeFull(it);
+  let image;
+  try { image = renderScan(bmp, bmp.width, bmp.height, it, getOpts(), 1400); } finally { bmp.close(); }
+  const text = it.file.scanHint ? '' : !it.found ? '書類のふちが見つからなかったので、写真全体を使っています。' : '';
+  return { image, text, undo };
 }
 $('#shootBtn').addEventListener('click', () => openShooter());
 if (!CAN_SHOOT) { $('#shootBtn').hidden = true; $('#camNote').hidden = true; $('#camBtn').className = 'primary'; $('#camBtn').textContent = 'カメラで撮る'; }
@@ -716,8 +817,8 @@ $('#corner').addEventListener('click', e => {
 });
 
 /* ---------- 仕上がりの確認 ---------- */
-const pv = { it: null, orig: false, gen: 0 };
-function openPreview(it) { Object.assign(pv, { it, orig: false }); $('#preview').hidden = false; renderPreview(); }
+const pv = { it: null, orig: false, gen: 0, zoom: false, fitK: 0 };
+function openPreview(it) { Object.assign(pv, { it, orig: false }); $('#preview').hidden = false; setPvZoom(false); renderPreview(); }
 // 大きく見る画面のつまみを、その写真の設定（なければ全体の設定）に合わせる
 function syncPvTools() {
   const it = pv.it; if (!it) return;
@@ -726,10 +827,11 @@ function syncPvTools() {
   $('#pvStrength').value = Math.round(o.strength * 100); $('#pvAuto').checked = o.auto; $('#pvThick').checked = o.thicken;
   $('#pvStrength').disabled = $('#pvAuto').disabled = $('#pvThick').disabled = none;
   const st = $('#pvOwnState');
-  st.textContent = it.own ? 'この1枚だけの設定です（ほかの写真は変わりません）' : '全体の設定のままです。上で変えると、この1枚だけ変わります';
+  st.textContent = it.own ? 'この1枚だけの設定です' : '絵はタップで拡大。上の設定はこの1枚だけに効きます';
   st.classList.toggle('on', !!it.own);
-  $('[data-pv=reset]').disabled = !it.own;
-  $('[data-pv=all]').disabled = list.ok.length < 2 || !list.ok.some(i => i.own);
+  // 使えないボタンは出さない（スマホで絵の場所を広くとるため）
+  $('[data-pv=reset]').hidden = !it.own;
+  $('[data-pv=all]').hidden = list.ok.length < 2 || !list.ok.some(i => i.own);
 }
 // つまみを動かしたら、その1枚だけの設定にする（全体の設定と同じになったら「全体の設定のまま」に戻す）
 function onPvTools() {
@@ -765,10 +867,55 @@ async function renderPreview() {
     const view = $('#pvCanvas');
     view.width = c.width; view.height = c.height; view.getContext('2d').drawImage(c, 0, 0);
     c.width = c.height = 0;
+    fitPreview();
   } finally {
     if (gen === pv.gen) $('#pvBusy').hidden = true;
   }
 }
+// 絵を、絵の場所にちょうど収まる大きさで見せる。拡大中（pv.zoom）は、その 2.5 倍にしてスクロールで見る
+const pvStage = $('#pvCanvas').parentElement;
+function fitPreview(force) {
+  const c = $('#pvCanvas');
+  if ($('#preview').hidden || c.width <= 1) return;
+  if (!pv.zoom || force || !pv.fitK) {
+    const cs = getComputedStyle(pvStage), z = pvStage.classList.contains('zoom');
+    pvStage.classList.remove('zoom'); // 収める大きさは、拡大していないときの場所で測る
+    const W = pvStage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const H = pvStage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    pvStage.classList.toggle('zoom', z);
+    if (W <= 0 || H <= 0) return;
+    pv.fitK = Math.min(W / c.width, H / c.height);
+  }
+  const k = pv.fitK * (pv.zoom ? 2.5 : 1);
+  c.style.width = Math.max(1, Math.floor(c.width * k)) + 'px';
+  c.style.height = Math.max(1, Math.floor(c.height * k)) + 'px';
+}
+new ResizeObserver(() => fitPreview(!pv.zoom)).observe(pvStage);
+window.addEventListener('resize', () => fitPreview(true));
+function setPvZoom(on, e) {
+  const c = $('#pvCanvas'), r = c.getBoundingClientRect();
+  const u = e ? (e.clientX - r.left) / r.width : 0.5, v = e ? (e.clientY - r.top) / r.height : 0.5; // タップした所を真ん中に
+  pv.zoom = on; pvStage.classList.toggle('zoom', on);
+  fitPreview();
+  if (on) {
+    pvStage.scrollLeft = u * c.offsetWidth - pvStage.clientWidth / 2;
+    pvStage.scrollTop = v * c.offsetHeight - pvStage.clientHeight / 2;
+  }
+}
+// 絵を左右にさっと動かすと、前・次の写真へ（拡大していないとき）
+let pvSwipe = null, pvSwiped = false;
+pvStage.addEventListener('pointerdown', e => { pvSwiped = false; pvSwipe = !pv.zoom && e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
+pvStage.addEventListener('pointercancel', () => { pvSwipe = null; });
+pvStage.addEventListener('pointerup', e => {
+  const s = pvSwipe; pvSwipe = null;
+  if (!s) return;
+  const dx = e.clientX - s.x, dy = e.clientY - s.y;
+  if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  pvSwiped = true;
+  const b = $(`[data-pv=${dx < 0 ? 'next' : 'prev'}]`);
+  if (!b.disabled) b.click();
+});
+$('#pvCanvas').addEventListener('click', e => { if (pvSwiped) { pvSwiped = false; return; } setPvZoom(!pv.zoom, e); });
 // 設定が変わったら、少し待ってから描き直す（つまみを動かしている間に何度も計算しない）
 let pvTimer = 0;
 function schedulePreview() { clearTimeout(pvTimer); pvTimer = setTimeout(() => { if (pv.it) renderPreview(); }, 220); }
@@ -792,6 +939,7 @@ $('#preview').addEventListener('click', e => {
   if (act === 'orig') pv.orig = !pv.orig;
   if (act === 'prev' && i > 0) { pv.it = items[i - 1]; pv.orig = false; }
   if (act === 'next' && i < items.length - 1) { pv.it = items[i + 1]; pv.orig = false; }
+  if (pv.zoom) setPvZoom(false);
   renderPreview();
 });
 document.addEventListener('keydown', e => {
