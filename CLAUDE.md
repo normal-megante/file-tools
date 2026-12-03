@@ -74,7 +74,8 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
 - 画像は `createImageBitmap(file, { imageOrientation: 'from-image' })` で読み、スマホ写真の向き（EXIF）を反映する。
 - 縮小は半分ずつ段階的に（`downscale`）。一気に縮めると線がギザギザになる。
 - **Edge の PDF 表示の白い格子の線**（2026-12-03）：ユーザーの PC（画面の拡大 150%）で、Edge の PDF 表示に写真の PDF を出すと、約 300px ごとに白い格子の線が見える。PDF の中身は正常（PyMuPDF・Chrome では出ない）。PyMuPDF で作った PDF・Flate の画像・/Interpolate・下に色を塗る・2 回描く、のどれでも出たので、Edge がページをタイルに分けて画面に並べるときのすき間。PDF の作り方では直せない → 画像 → PDF の結果の欄（「開いて確認」のそば、Windows のときだけ）に注意書き。はじめスマホの GPU のせいと考えて canvas を CPU 描画にしたが、原因ではなかったので戻した。
-  - 確かめ方：テスト用 PDF を `Start-Process msedge <PDF>` で開き、computer-use（Edge は見るだけの権限）でスクリーンショット。暗い色の写真だと線がよく見える。
+  - 3 回目の確認（同じ日）：画像を入れず色の四角だけ描いた PDF でも同じ線が出た（画像とは無関係。白いページだと白い線が見えないだけ）。Windows の「Microsoft Print to PDF」・Chrome の印刷で作った PDF も同じ作り（JPEG 1 枚）。Edge を `--disable-gpu` で開くと線は出ない → Edge の設定「グラフィック アクセラレーションが使用可能な場合は使用する」をオフ、が対処。注意書きにもそう書いた。
+  - 確かめ方：テスト用 PDF を `Start-Process msedge <PDF>` で開き、computer-use（Edge は見るだけの権限）でスクリーンショット。暗い色の写真だと線がよく見える。別の Edge で試すときは `--user-data-dir=<scratch> --inprivate --disable-gpu`（inprivate なしだと Windows のアカウントで勝手にサインイン・同期が始まる）。終わったら、その user-data-dir を含むプロセスだけ止めてフォルダを消す。
 - **パソコンの中の HTML を直接開く（file://）**と、ブラウザの決まりで pdf.js が読めず、PDF の道具がすべて動かない（「ファイルを見る」は「こわれているかも」と出ていた）。ユーザーは PC でダブルクリックして使っていた。→ `common.js` が file:// のときページのいちばん上に案内（`.filewarn`、公開ページのアドレスへのリンク）を出し、`PdfView` は file:// では読み込まずに `code: 'file'` のエラー（「ファイルを見る」はその文を出す）。テストは headless の Chrome（別のユーザーデータ）で `--dump-dom` を `Start-Process -RedirectStandardOutput` で受ける（ふつうに呼ぶと出力が取れない）。
 - 画像 → PDF の色：JPEG はブラウザが白黒でも 3 色の JPEG で書くので、白黒にしても写真で 1〜2 割、書類の写真はほぼ変わらない（測った値。画面にも書いた）。うんと軽くしたいのはスキャン補正の白黒（1 ビット）。
 - 画像の編集情報は `{ rot, flip, crop }`。適用順は「回転 → 反転 → 切り抜き」。`crop` は 0〜1 の割合。

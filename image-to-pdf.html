@@ -315,7 +315,7 @@ function showResult(items, blob, isZip) {
     <div class="line"></div>
     <div class="small muted file"></div>
     ${out > inSize ? '<div class="small muted">小さくしたいときは「標準」や「小さめ」を選んでください。</div>' : ''}
-    ${/Windows/.test(navigator.userAgent) ? '<div class="small muted">Edge で開くと、写真に白い格子の線が見えることがあります。Edge の表示の不具合で、PDF そのものはきれいです（Chrome などで開くと出ません）。</div>' : ''}
+    ${/Windows/.test(navigator.userAgent) ? '<div class="small muted">Edge で開くと、色の濃いページに白い格子の線が見えることがあります。Edge の表示の不具合で、PDF そのものはきれいです。Edge の設定 →「システムとパフォーマンス」→「グラフィック アクセラレーションが使用可能な場合は使用する」をオフにして Edge を開き直すと消えます。</div>' : ''}
     <div class="btns"><button type="button" class="btn" id="again">もう一度保存</button>${isZip ? '' : '<button type="button" class="btn" id="preview">開いて確認</button>'}${canShareFiles([file]) ? '<button type="button" class="btn" id="share">共有</button>' : ''}</div>`;
   r.querySelector('.line').textContent = `${items.length}${isZip ? ' ファイル' : ' ページ'} ・ ${fmtSize(inSize)} → ${fmtSize(out)}（` +
     (out <= inSize ? `${pct}% 削減` : `元より ${pct}% 増`) + '）';
