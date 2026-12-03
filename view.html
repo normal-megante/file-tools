@@ -390,6 +390,7 @@ async function show(it) {
   if (v.alive()) commonTools(v);
 }
 function errText(e) {
+  if (e && e.code === 'file') return e.message;
   if (e && e.code === 'encrypted') return 'パスワードつきの ZIP は開けません。';
   if (e && (e.code === 'notzip' || e.code === 'broken')) return 'ファイルがこわれているか、途中までしか届いていないかもしれません。';
   if (e && e.name === 'InvalidPDFException') return 'PDF がこわれているかもしれません。';

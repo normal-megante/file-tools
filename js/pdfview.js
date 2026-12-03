@@ -11,6 +11,10 @@ const PdfView = (() => {
   let libPromise = null, worker = null;
 
   function lib() {
+    // パソコンの中の HTML を直接開いたページ（file://）では、ブラウザの決まりで pdf.js を読み込めない
+    if (location.protocol === 'file:') {
+      return Promise.reject(Object.assign(new Error('パソコンの中のファイルを直接開いたページでは、PDF を読み込めません。ページのいちばん上の案内のアドレスから開いてください。'), { code: 'file' }));
+    }
     if (!libPromise) libPromise = import(DIR + 'pdf.min.mjs').then(l => {
       l.GlobalWorkerOptions.workerSrc = DIR + 'pdf.worker.min.mjs';
       worker = new l.PDFWorker(); // ファイルが何個あっても1つで済ませる（スマホのメモリ節約）
