@@ -55,16 +55,21 @@ function encodeCanvas(c, type, q) {
 // そのブラウザがその形式で書き出せるか（WebP は古い Safari だと書き出せない）
 const canEncode = type => newCanvas(1, 1).toDataURL(type).startsWith('data:' + type);
 
+// 大きな写真を縮めたり回したりして描く canvas は、CPU で描く（willReadFrequently）。
+// スマホの Chrome は GPU で描くとき大きな写真をタイルに分けて縮めることがあり、タイルのつなぎ目が
+// すき間になって、白い格子の線が出た（画像 → PDF、2026-12-03 ユーザーの声）。
+const cpu2d = c => c.getContext('2d', { willReadFrequently: true });
+
 // 大きく縮小するときは半分ずつ縮めてジャギーを防ぐ。background を渡すと透明部分をその色で塗る
 function downscale(src, tw, th, background) {
   let cur = src, sw = src.width, sh = src.height, tmp = null;
   while (sw / 2 >= tw && sh / 2 >= th) {
-    const nw = Math.round(sw / 2), nh = Math.round(sh / 2), c = newCanvas(nw, nh), x = c.getContext('2d');
+    const nw = Math.round(sw / 2), nh = Math.round(sh / 2), c = newCanvas(nw, nh), x = cpu2d(c);
     x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, nw, nh);
     if (tmp) tmp.width = tmp.height = 0;
     tmp = cur = c; sw = nw; sh = nh;
   }
-  const out = newCanvas(tw, th), ctx = out.getContext('2d', { willReadFrequently: true });
+  const out = newCanvas(tw, th), ctx = cpu2d(out);
   if (background) { ctx.fillStyle = background; ctx.fillRect(0, 0, tw, th); }
   ctx.imageSmoothingQuality = 'high'; ctx.drawImage(cur, 0, 0, tw, th);
   if (tmp) tmp.width = tmp.height = 0;
@@ -78,7 +83,7 @@ function drawEdited(target, src, { rot = 0, flip = false, crop = null } = {}, sc
   const c = crop || { x: 0, y: 0, w: 1, h: 1 };
   const cx = c.x * RW, cy = c.y * RH, cw = c.w * RW, ch = c.h * RH;
   target.width = Math.max(1, Math.round(cw * scale)); target.height = Math.max(1, Math.round(ch * scale));
-  const x = target.getContext('2d');
+  const x = cpu2d(target);
   x.imageSmoothingQuality = 'high';
   x.scale(target.width / cw, target.height / ch);
   x.translate(-cx, -cy);
@@ -213,8 +218,9 @@ function setupFileInput({ drop, input, onFiles, isBusy = () => false, isInternal
 /* ---------- 画像の一覧 ---------- */
 // 1枚ごとに { file, name, size, w, h, isJpeg, rot, flip, crop, status, thumb, el } を持つ
 class ImageList {
-  constructor(grid, { actions = ['rotl', 'rotr', 'del'], onChange = () => {}, onAction = () => {}, numbered = true } = {}) {
-    this.grid = grid; this.actions = actions; this.onChange = onChange; this.onAction = onAction; this.numbered = numbered;
+  // decorate(it, el)：カードを作ったときに、そのページだけの部品を足す（画像 → PDF のページごとの色など）
+  constructor(grid, { actions = ['rotl', 'rotr', 'del'], onChange = () => {}, onAction = () => {}, numbered = true, decorate = null } = {}) {
+    this.grid = grid; this.actions = actions; this.onChange = onChange; this.onAction = onAction; this.numbered = numbered; this.decorate = decorate;
     this.items = []; this.seq = 0; this.dragEl = null; this.busy = false;
     grid.addEventListener('dragstart', e => {
       const card = e.target.closest('.card'); if (!card) return;
@@ -273,6 +279,7 @@ class ImageList {
       <div class="actions">${btns}</div>`;
     const nm = el.querySelector('.name'); nm.textContent = it.name; nm.title = it.name;
     it.el = el;
+    if (this.decorate) this.decorate(it, el);
     return el;
   }
   async load(it) {
@@ -283,7 +290,7 @@ class ImageList {
       it.w = bmp.width; it.h = bmp.height;
       const s = Math.min(1, 300 / Math.max(it.w, it.h));
       const c = newCanvas(Math.max(1, Math.round(it.w * s)), Math.max(1, Math.round(it.h * s)));
-      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, c.width, c.height);
+      const x = cpu2d(c); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, c.width, c.height);
       bmp.close();
       it.thumb = c; it.status = 'ok';
       this.drawThumb(it);

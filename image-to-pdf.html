@@ -8,6 +8,15 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/common.css">
+<style>
+/* カードの「カラー／白黒」（そのページだけの色） */
+.pcolor{display:flex;margin:6px 0 2px;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden}
+.pcolor button{flex:1;border:0;border-left:1px solid var(--line-strong);background:transparent;color:var(--text);font:inherit;font-size:12px;padding:5px 2px;min-height:30px;cursor:pointer}
+.pcolor button:first-child{border-left:0}
+.pcolor button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);font-weight:600}
+.card.error .pcolor{display:none}
+.card.is-gray .thumb canvas{filter:grayscale(1)}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -40,7 +49,8 @@
         <b>ヒント</b>
         <ul>
           <li>「元の画質のまま」では JPEG を再圧縮せずにそのまま入れるので、画質はまったく落ちません。</li>
-          <li>書類やスクリーンショットは「白黒」にするとさらに小さくなります。</li>
+          <li>スクリーンショットや図は「白黒」にすると小さくなります。写真は「白黒」でも 1〜2 割ほどしか小さくならないので、軽くしたいときは「圧縮のしかた」で選んでください。</li>
+          <li>書類の写真をうんと軽くしたいときは「<a href="scan.html">スキャン補正</a>」の白黒がいちばん小さくなります（影も消えます）。</li>
           <li>できたファイルはブラウザの「ダウンロード」フォルダに保存されます。</li>
         </ul>
       </div>
@@ -74,6 +84,8 @@
           <label><input type="radio" name="color" value="color" checked>カラー</label>
           <label><input type="radio" name="color" value="gray">白黒（グレー）</label>
         </div>
+        <p class="note">ページごとに変えるときは、カードの「カラー／白黒」をタップ（例：ふだんは白黒で、1ページ目だけカラー）。変えたページは、ここを選び直してもそのままです。</p>
+        <p class="note">白黒で小さくなるのは、写真で 1〜2 割ほど。書類の写真は、もともと色が少ないのでほとんど変わりません。</p>
 
         <h2>ページ</h2>
         <div class="row"><span>用紙</span>
@@ -120,7 +132,28 @@ const PRESETS = {
 };
 
 /* ---------- 画像の一覧 ---------- */
-const list = new ImageList($('#grid'), { onChange: refresh });
+// ページごとの色：it.color は null（右の「色」に従う）か 'color' / 'gray'（そのページだけ）
+const overallColor = () => form.elements.color.value;
+const colorOf = it => it.color || overallColor();
+function addColorSwitch(it, el) {
+  const box = document.createElement('div');
+  box.className = 'pcolor'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'このページの色');
+  box.innerHTML = '<button type="button" data-c="color">カラー</button><button type="button" data-c="gray">白黒</button>';
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button[data-c]'); if (!b || state.busy) return;
+    it.color = b.dataset.c === overallColor() ? null : b.dataset.c;
+    showColor(it);
+  });
+  el.querySelector('.meta').appendChild(box);
+  showColor(it);
+}
+function showColor(it) {
+  const c = colorOf(it), own = !!it.color && it.color !== overallColor();
+  for (const b of it.el.querySelectorAll('.pcolor button')) b.setAttribute('aria-pressed', String(b.dataset.c === c));
+  it.el.classList.toggle('is-gray', c === 'gray'); // カードの見本も白黒に
+  list.setNote(it, own ? (c === 'gray' ? 'このページだけ白黒' : 'このページだけカラー') : '');
+}
+const list = new ImageList($('#grid'), { onChange: refresh, decorate: addColorSwitch });
 setupFileInput({
   drop: $('#drop'), input: $('#file'),
   onFiles: files => list.add(files),
@@ -184,7 +217,10 @@ function getOpts() {
   return { mode, max, q, gray: f.color.value === 'gray', paper: f.paper.value, orient: f.orient.value, margin: +f.margin.value, output: f.output.value };
 }
 form.addEventListener('input', () => { updateSettingsUi(); saveSettings(); });
-form.addEventListener('change', () => { updateSettingsUi(); saveSettings(); });
+form.addEventListener('change', e => {
+  updateSettingsUi(); saveSettings();
+  if (e.target.name === 'color') for (const it of list.items) showColor(it); // 自分で変えたページはそのまま
+});
 
 /* ---------- 画像のエンコード ---------- */
 async function renderCanvas(file, scale, gray) {
@@ -201,7 +237,8 @@ async function renderCanvas(file, scale, gray) {
 }
 
 // 1枚の画像を PDF に入れる形にする。候補を作って一番小さいものを選ぶ
-async function encodeItem(it, o) {
+async function encodeItem(it, opts) {
+  const o = { ...opts, gray: colorOf(it) === 'gray' }; // 色はページごと
   const jp = it.isJpeg ? analyzeJpeg(new Uint8Array(await it.file.arrayBuffer())) : null;
   const passable = !!(jp && jp.ok && (!o.gray || jp.comps === 1));
   const pass = () => ({ w: jp.w, h: jp.h, comps: jp.comps, filter: 'DCTDecode', data: jp.data, icc: jp.icc, orient: jp.orient });
@@ -281,6 +318,8 @@ function showResult(items, blob, isZip) {
     <div class="btns"><button type="button" class="btn" id="again">もう一度保存</button>${isZip ? '' : '<button type="button" class="btn" id="preview">開いて確認</button>'}${canShareFiles([file]) ? '<button type="button" class="btn" id="share">共有</button>' : ''}</div>`;
   r.querySelector('.line').textContent = `${items.length}${isZip ? ' ファイル' : ' ページ'} ・ ${fmtSize(inSize)} → ${fmtSize(out)}（` +
     (out <= inSize ? `${pct}% 削減` : `元より ${pct}% 増`) + '）';
+  const nGray = items.filter(i => colorOf(i) === 'gray').length;
+  if (nGray && nGray < items.length) r.querySelector('.line').textContent += `　カラー ${items.length - nGray}・白黒 ${nGray}`;
   r.querySelector('.file').textContent = `${state.outName}（ダウンロードフォルダ）`;
   r.querySelector('#again').addEventListener('click', saveResult);
   const pv = r.querySelector('#preview');
