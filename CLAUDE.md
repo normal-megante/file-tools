@@ -39,6 +39,7 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
 | `pdf-compress.html` | PDF の圧縮（ふつう：写真だけ縮める／強力：ページごと画像に。強さ3段階、いくつでも、1つずつか ZIP） |
 | `pdf-write.html` | PDF に書き込み（文字・日付・✓○×・白塗り・手書き・ハンコ／サイン。選んで移動・大きさ変更・削除・元に戻す、表示の拡大。道具ごとに注意書き）。ハンコ・サインは「選ぶ・作る」の窓（保存したもの／印鑑を作る／サインを書く／画像から） |
 | `pdf-nup.html` | PDF のまとめ印刷（2・4・6・8・9・16 in 1、並べる順 4 通り、小冊子（左とじ・右とじ）、紙・向き（自動）・余白・線、元の余白を詰める。PDF と画像をいくつでも続けて。できあがりの見本と大きく見る） |
+| `pdf-tidy.html` | PDF のページを整える（ページ番号・日付、1 ページを 2 つに分ける、大きさをそろえる、とじしろ。PDF と画像をいくつでも 1 つに。できあがりの見本と大きく見る） |
 | `media.html` | 動画・音声の変換（動画：MP4 / MOV / WebM / MKV、背景透過の MOV（PNG）・PNG 連番・WebM、音声：MP3 / M4A / AAC / WAV / FLAC / OGG / Opus。大きさ・画質・ファイルサイズの上限・30コマ・音を消す・透明をうめる色、音質・モノラル、ファイルごとの切り取り・回転。動く GIF・画像の連番からも。いくつでも） |
 | `gif.html` | GIF アニメを作る（動画の一部から：使う所・大きさ・なめらかさ・速さ／画像から：並べ替え・回転・1枚の時間・余白か切り取り。画質3段階、くり返し、コマ数と大きさの目安、できたものを見てから保存） |
 | `view.html` | ファイルを見る（PDF・Word・PowerPoint・画像・文章（CSV は表、JSON は整えて）・動画・音声・ZIP の中身。種類は中身の頭で見分ける。いくつでも開いてタブで切りかえ、拡大縮小・全画面、スマホの「共有」から。Word は「ページ」と「スマホ向け」。Excel はシートの切りかえ・セルの中身と数式の欄・拡大縮小・全画面） |
@@ -53,11 +54,11 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
 | `js/recent.js` | 最近開いたファイル（`Recent.add(file, name)`・`list()`・`get(id)`・`pin(id, on)`・`remove(id)`・`render(host, { onOpen })`・`toFile(記録)`・`isOff()` / `setOff()`）。「ファイルを見る」で開いたファイルの写しを IndexedDB `file-tools-recent` にしまい、`index.html` と `view.html` に並べる。見た目（`.recent`・`.rc-*`）は `common.css` |
 | `css/common.css` | 全ページ共通の見た目 |
 | `js/common.js` | 共通の部品（ファイル受け取り、画像一覧 `ImageList`、縮小 `downscale`、ZIP 作成、保存・共有など） |
-| `js/pdf.js` | PDF 作成の共通部品（`buildPdf`、JPEG そのまま埋め込み、Flate 圧縮、白黒 1 ビット `bitonalFromCanvas`、用紙の配置） |
+| `js/pdf.js` | PDF 作成の共通部品（`buildPdf`、JPEG そのまま埋め込み、Flate 圧縮、白黒 1 ビット `bitonalFromCanvas`、用紙の配置、画像ファイル 1 つを 1 ページの PDF にする `imageFileToPdf`（ページ整理・まとめ印刷・ページを整える）） |
 | `js/scan.js` | スキャン補正の計算（`Scan.detectDocument` 四隅検出、`paperAspect` 紙の縦横比、`warpQuad` まっすぐ補正、`enhance` 影消し・うすい字を濃く・線くっきり、`measureBlur` ピンぼけの大きさ）。画面に依存しないので Node でもテストできる |
 | `js/scancam.js` | スキャン補正のアプリ内カメラ（`ScanCam.open({ onShot, single, rate, warn })`）。止まっている・ピントが合っている・紙の4辺が見えた、がそろうと自動で撮る。撮影中の四隅を `file.scanHint` で写真に引き継ぐ。撮るたびに仕上がりの確認（撮り直す・次へ・完了）。シャッターボタンは止まった瞬間に撮る。ぶれていたら撮り直す（`rate(file)` が `warn` 以上のとき）。暗いときの注意。タップでピント、ライト（使える機種だけ）、続けて撮る |
 | `js/gif.js` | GIF アニメを作る（自作。`GIF.palette(samples, n)` で色の表、`new GIF.Encoder(w, h, { palette, loop })` → `addFrame(rgba, delay, { dither, keep })` → `finish()`）。Node でもテストできる |
-| `js/pdfdoc.js` | PDF を読んでページを組み替える（`PdfDoc.open(bytes, {password})` → `doc.numPages`、`PdfDoc.writePages([{doc, index, rotate}])`）。こわれた PDF の立て直し、保護 PDF の解除（RC4・AES-128・AES-256、パスワードも可）。圧縮用に、画像の表示される大きさ `imageUsage` と、文書を丸ごと書き直す `rewrite`（`pageEdits` でページに書き足せる）。まとめ印刷用に、いくつかのページを縮めて 1 枚に置く `composePages` と、見えている形 `pageGeom`。Node でもテストできる |
+| `js/pdfdoc.js` | PDF を読んでページを組み替える（`PdfDoc.open(bytes, {password})` → `doc.numPages`、`PdfDoc.writePages([{doc, index, rotate}])`）。こわれた PDF の立て直し、保護 PDF の解除（RC4・AES-128・AES-256、パスワードも可）。圧縮用に、画像の表示される大きさ `imageUsage` と、文書を丸ごと書き直す `rewrite`（`pageEdits` でページに書き足せる）。まとめ印刷用に、いくつかのページを縮めて 1 枚に置く `composePages` と、見えている形 `pageGeom`（`toPdf` は見えている向きの座標 → PDF の座標。`PdfWrite.build` の inv）。Node でもテストできる |
 | `js/pdfshrink.js` | PDF の圧縮（`PdfShrink.compress(doc)` 写真だけ縮める、`PdfShrink.rasterize(pdf.js の doc)` ページごと画像に） |
 | `js/pdfwrite.js` | PDF に書き込む部品（`PdfWrite.build(doc, pages, items, { images })` で保存、画面と保存で同じ形を描く `drawText` / `textLayout` / `shape` / `svgPath`） |
 | `js/stamp.js` | ハンコ・サインの部品（`Stamp.seal` 名字から印鑑、`Stamp.fromImage` 写真の白い紙を透明に、`Stamp.strokesToCanvas` / `trim` サイン、`Stamp.sealFonts` その端末で使える書体）と、作ったものをしまう `StampStore`（IndexedDB `file-tools-stamps`） |
@@ -83,7 +84,7 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
 - 画像の編集情報は `{ rot, flip, crop }`。適用順は「回転 → 反転 → 切り抜き」。`crop` は 0〜1 の割合。
 - `sw.js` の `CACHE` 名と `PRECACHE` 一覧は、ファイルを増やしたら更新する。
 - manifest の `id` は `"file-tools/"`。`"./"` にすると、Chrome は id をサイトのいちばん上（`ユーザー名.github.io/`）として読むので、同じ github.io に置いたほかのアプリ（単語帳・電卓）と同じアプリとみなされ「すでにインストールされています」になった（2026-11-09 に直した）。id を変えると、Chrome は別の新しいアプリとみなす（前のアイコンには manifest の変更が届かなくなる。データはサイトごとなので残る）。
-- 設定は `localStorage` に保存（`img2pdf-settings-v1`、`image-convert-settings-v1`、`qr-settings-v1`、`scan-settings-v1`、`pdf-pages-settings-v1`、`pdf-image-settings-v1`、`pdf-compress-settings-v1`、`pdf-write-settings-v1`、`pdf-nup-settings-v1`、`media-settings-v1`、`gif-settings-v1`）。QR の入力内容は保存しない。
+- 設定は `localStorage` に保存（`img2pdf-settings-v1`、`image-convert-settings-v1`、`qr-settings-v1`、`scan-settings-v1`、`pdf-pages-settings-v1`、`pdf-image-settings-v1`、`pdf-compress-settings-v1`、`pdf-write-settings-v1`、`pdf-nup-settings-v1`、`pdf-tidy-settings-v1`、`media-settings-v1`、`gif-settings-v1`）。QR の入力内容は保存しない。
 - 注意点（制限・落とし穴）は、その機能のすぐそばに短く書く（ユーザーの希望）。まとめて遠くに書かない。
 - `common.css` の `.check` は、PDF のページのカードの右上に出す丸い印（`position:absolute`）。ふつうのチェック欄にこの名前を使うと、右上に飛んで横スクロールができる（QR コード作成で起きた。2026-11-16 に `.qchk` へ）。チェック欄は `.chk`（scan・view）か `.qchk`（qr）。
 
@@ -157,6 +158,17 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
 - 余白を詰める：全部のページを長い辺 260px で描き、白でない所（RGB のいちばん小さい値が 225 未満）の四角を測って、全部のページでいちばん広いもの＋ 1.5% を残す（ページごとに大きさが変わらないように）。ふちに影のあるスキャンは詰まらない（画面に書いた）。
 - 小冊子：ページ数を 4 の倍数まで白紙で足す。紙 k 枚目（0 から）の表は「左 n−2k・右 2k+1」、裏は「左 2k+2・右 n−2k−1」（左とじ。右とじは左右を入れかえ）。両面印刷は「短辺とじ」（横向きの紙を左右に裏返す）。白紙のマスは見本にだけ「（白紙）」と書く。
 - テスト（作業用フォルダ、リポジトリには入れていない）：PyMuPDF で回転 4 種・CropBox・CropBox＋回転・原点がずれたページ・フォーム（入力済みの欄・チェック・印刷する FreeText・印刷しない付箋・隠した注釈）・大きさの違うページ・余白の広いページ・パスワードつきを作り、Node の `composePages`（回転を足す・切り取る）とブラウザで作った PDF（2・4・6・16 in 1、4 つの順、余白 3 種、A3・B4、余白を詰める、小冊子 2 種、画像入り）を、元のページを同じ大きさで描いたものと 3000 点ずつ比べた（字のなめらかさの差を見ないよう 1 画素のずれは許す）。並ぶ順は置いた場所から行ごとに書き出して確かめた。
+
+### PDF のページを整える（`pdf-tidy.html`）
+
+- 新しい部品は足していない。`plan()` が、できあがりの各ページ（紙の大きさ・元のページのどこをどこに置くか・入れる文字）を決め、見本と保存の両方で使う。順番：分ける → 大きさ・とじしろ → 番号・日付。番号はできあがりのページで数える（分けたあと）。
+- ページの形を変える（分ける・そろえる・とじしろ）ときは `composePages`（まとめ印刷と同じ。リンク・しおり・フォームの入力機能は入らない → 画面の注意書き）。変えないで番号・日付だけのときは、元の PDF に `PdfWrite.build`（`rewrite` の pageEdits）で書き足すので、しおり・リンク・フォームはそのまま。ファイルがいくつかなら、先に `writePages` で 1 つにまとめてから。
+- 番号・日付の文字は `PdfWrite.build` の text（書き込みと同じ：見た目は画像の文字＋検索用の見えない文字、ゴシック）。座標は見えている向きのページの左上から。形を変えないときの inv は `PdfDoc.pageGeom(...).toPdf`（回転・CropBox のあるページでも、見えている向きで右下などに入る）。形を変えたときは `[1, 0, 0, -1, 0, 紙の高さ]`。
+- 場所：とじしろを除いた所の、上下のふちから 10mm、左右から 15mm（小さいページは縮める）。番号と日付が同じ場所なら、日付を 1 行内側へ。両面印刷用は偶数ページで左右（とじしろは左右、上なら下）を入れかえる。
+- 分ける：「横長のページだけ」は幅が高さの 1.05 倍をこえるもの（上下なら逆）。真ん中で切る（`crop` の 0.5）。右が先は縦書き・まんが用。
+- そろえる：縦横の比は変えず、紙（とじしろを除く）に収まる大きさでまん中に。「ページに合わせる」は縦長 → 縦、横長 → 横の紙。「小さいページは大きくしない」は倍率 1 まで。そろえないでとじしろだけなら、ページがその分大きくなる。
+- 始める番号は空なら 1（全角の数字も読む）。日付は保存しない（開くたびに今日）。令和は 2019-05-01 から、元年は「元」。
+- テスト（作業用フォルダ、リポジトリには入れていない）：PyMuPDF で見開きの PDF（縦の表紙・横の見開き・縦のページ＋Rotate 90 の見開き）を足し、まとめ印刷のテスト PDF（回転・CropBox・フォーム・大きさちがい・パスワード）と画像で、分ける（左右・上下、横長だけ・全部、右が先）、そろえる（A4・A3 横・B5 で大きくしない）、とじしろ（左右と上、両面）、番号（3 つの形、6 か所、始める番号 0・5・12、表紙なし、入れかえ）、日付（3 つの形、同じ場所）を作った。PyMuPDF で、置いた中身が元と同じ（1 画素のずれは許す）、紙の大きさ、置いた所の外が白い（とじしろ）、番号・日付が決めた箱の中に見えて、検索でも箱の中に見つかること（回転したページでも）を確かめた。
 
 ### 動画・音声の変換（`media.html` と Mediabunny）
 
@@ -492,6 +504,15 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
     - sw CACHE v21。
     - 確認済み：上のテスト。設定が次に開いたときも残る、スマホ幅（375px）で横にはみ出さない、ダウンロードフォルダに何も増えない。
     - 未確認：本物のプリンターで小冊子を両面印刷して折る（プリンターの「短辺とじ」の向き）、実機のスマホ（ページ数の多い PDF の見本の速さ）。
+14. ✅ **PDF のページを整える**（2026-12-11、計画 ③）：`pdf-tidy.html`（自作。新しい部品は足していない）。
+    - ページ番号：「1」「- 1 -」「1 / 10」、場所 6 か所（ページの形のボタン）、始める番号、1 ページ目（表紙）には入れない、両面印刷用の左右入れかえ。
+    - 日付：2026/12/11・2026年12月11日・令和8年12月11日、日付を選べる（初めは今日）、場所、1 ページ目だけ / 全部。文字の大きさ 3 段階。
+    - 1 ページを 2 つに分ける：左右・上下、横長（縦長）のページだけ / 全部、左が先 / 右が先。
+    - 大きさをそろえる：A4・A3・B5・B4・レター、向き（ページに合わせる・全部縦・全部横）、小さいページは大きくしない。
+    - とじしろ：10・15・20mm、左・右・上、両面印刷用（偶数ページは反対側）。
+    - 画像ファイルを 1 ページの PDF にする部品を `js/pdf.js` の `imageFileToPdf` にまとめた（ページ整理・まとめ印刷も使う）。`PdfDoc.pageGeom` に `toPdf`。sw CACHE v22。
+    - 確認済み：上のテスト。ページ整理・まとめ印刷に画像を入れても動く。スマホ幅（375px）・PC 幅でボタンの字が折り返さず、横にはみ出さない。ダウンロードフォルダに何も増えない。
+    - 未確認：本物の書類（スキャンした見開き・元から番号のある資料）での見た目、印刷、実機のスマホ。
 
 ## 公開
 

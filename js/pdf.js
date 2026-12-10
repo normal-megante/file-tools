@@ -235,3 +235,25 @@ async function buildPdf(items, o, title, { encode, onPage } = {}) {
   pw.raw(x); pw.flush();
   return new Blob(pw.blobs, { type: 'application/pdf' });
 }
+
+// 画像ファイル 1 つを、1 ページの PDF（の中身）にする。ページ整理・まとめ印刷・ページを整える で使う
+// JPEG はそのまま入れる（画質は落ちない）。ほかは JPEG と PNG（Flate）の小さいほう
+async function imageFileToPdf(f) {
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  let img = null;
+  if (bytes[0] === 0xFF && bytes[1] === 0xD8) {
+    const jp = analyzeJpeg(bytes);
+    if (jp && jp.ok) img = { w: jp.w, h: jp.h, comps: jp.comps, filter: 'DCTDecode', data: jp.data, icc: jp.icc, orient: jp.orient };
+  }
+  if (!img) {
+    const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' });
+    const c = newCanvas(bmp.width, bmp.height), x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0); bmp.close();
+    const cands = [jpegFromCanvas(c, 0.92)];
+    if (HAS_DEFLATE) cands.push(await flateFromCanvas(c, false));
+    img = cands.reduce((a, b) => (b.data.length < a.data.length ? b : a));
+    c.width = c.height = 0;
+  }
+  const blob = await buildPdf([{ rot: 0 }], { paper: 'fit', margin: 0, orient: 'auto' }, stem(f.name), { encode: async () => img });
+  return new Uint8Array(await blob.arrayBuffer());
+}

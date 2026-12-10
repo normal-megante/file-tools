@@ -1019,8 +1019,11 @@ async function pageGeom(doc, index) {
   }
   let rot = await doc.get(pg.dict.has('Rotate') ? pg.dict.get('Rotate') : pg.inh.Rotate);
   rot = typeof rot === 'number' ? (((Math.round(rot / 90) * 90) % 360) + 360) % 360 : 0;
-  const w = view[2] - view[0], h = view[3] - view[1];
-  return { view, rotate: rot, width: rot % 180 ? h : w, height: rot % 180 ? w : h };
+  const w = view[2] - view[0], h = view[3] - view[1], W = rot % 180 ? h : w, H = rot % 180 ? w : h;
+  // toPdf：見えている向きのページの座標（左上が 0,0、下が +y、pt）→ PDF の座標（PdfWrite.build の inv）
+  const [a, b, c, d, e, f] = mmul(viewMatrix(view, rot), [1, 0, 0, -1, 0, H]), det = a * d - b * c;
+  const toPdf = [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];
+  return { view, rotate: rot, width: W, height: H, toPdf };
 }
 // 行列 [a b c d e f] のかけ算（m をしてから n）
 const mmul = (m, n) => [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]];

@@ -145,26 +145,6 @@ function errMessage(name, e) {
   if (code === 'notpdf') return `「${name}」は PDF として読めませんでした`;
   return `「${name}」を読み込めませんでした`;
 }
-// 画像は1ページの PDF にしてから入れる（JPEG はそのまま入れるので画質は落ちない）
-async function imageToPdf(f) {
-  const bytes = new Uint8Array(await f.arrayBuffer());
-  let img = null;
-  if (bytes[0] === 0xFF && bytes[1] === 0xD8) {
-    const jp = analyzeJpeg(bytes);
-    if (jp && jp.ok) img = { w: jp.w, h: jp.h, comps: jp.comps, filter: 'DCTDecode', data: jp.data, icc: jp.icc, orient: jp.orient };
-  }
-  if (!img) {
-    const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' });
-    const c = newCanvas(bmp.width, bmp.height), x = c.getContext('2d', { willReadFrequently: true });
-    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0); bmp.close();
-    const cands = [jpegFromCanvas(c, 0.92)];
-    if (HAS_DEFLATE) cands.push(await flateFromCanvas(c, false));
-    img = cands.reduce((a, b) => (b.data.length < a.data.length ? b : a));
-    c.width = c.height = 0;
-  }
-  const blob = await buildPdf([{ rot: 0 }], { paper: 'fit', margin: 0, orient: 'auto' }, stem(f.name), { encode: async () => img });
-  return new Uint8Array(await blob.arrayBuffer());
-}
 async function addFiles(list) {
   const all = [...list];
   const use = all.filter(f => isPdfFile(f) || isImageFile(f)).sort((a, b) => collator.compare(a._path || a.name, b._path || b.name));
@@ -174,7 +154,7 @@ async function addFiles(list) {
   const errors = [];
   for (const f of use) {
     try {
-      const bytes = isPdfFile(f) ? new Uint8Array(await f.arrayBuffer()) : await imageToPdf(f);
+      const bytes = isPdfFile(f) ? new Uint8Array(await f.arrayBuffer()) : await imageFileToPdf(f);
       const doc = await PdfDoc.open(bytes);
       const file = { name: f.name, color: COLORS[state.files.length % COLORS.length], doc, bytes, viewer: null };
       state.files.push(file);
