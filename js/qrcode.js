@@ -7,7 +7,7 @@
 //   qr.get(x, y)   … そのマスが黒なら true
 //   qr.version     … 大きさの段階（1〜40）
 //
-// 文字は UTF-8 のバイト列として入れます（日本語もOK）。
+// 文字は UTF-8 のバイト列として入れます（日本語もOK）。Uint8Array を渡すと、そのバイトをそのまま入れます。
 // 誤り訂正（汚れ・欠けへの強さ）は L(7%) / M(15%) / Q(25%) / H(30%)。
 // 同じ大きさのまま強くできるときは、自動で一段強くします。
 // =========================================================
@@ -75,7 +75,7 @@ const QR = (() => {
   }
 
   function encode(text, ecl = 'M', { boost = true } = {}) {
-    const bytes = new TextEncoder().encode(text);
+    const bytes = typeof text === 'string' ? new TextEncoder().encode(text) : text;
     // 入る大きさ（バージョン）のうち、いちばん小さいものを選ぶ
     let ver = 1;
     for (; ver <= 40; ver++) {

@@ -45,6 +45,27 @@
 .save .btn{justify-content:center;padding:8px}
 .save .primary{grid-column:1 / -1;padding:10px;font-size:15px}
 .count{font-size:12px;color:var(--muted);text-align:right;margin-top:2px}
+/* 何を QR にするか（5 つ。字の長さに合わせて幅を分ける） */
+.seg.kinds label{flex:1 1 auto;white-space:nowrap;padding:6px 5px}
+/* URL のヒント（直すボタンつき） */
+#urlHint .btn{margin:4px 0 0;padding:2px 10px;font-size:12.5px}
+/* 画像・声 */
+.media{display:flex;gap:12px;align-items:center}
+.mprev{width:112px;height:112px;flex:none;border-radius:10px;border:1px solid var(--line);background:var(--thumb-bg);display:grid;place-items:center;overflow:hidden;font-size:12px;color:var(--muted);text-align:center;padding:4px}
+.mprev img{width:100%;height:100%;object-fit:contain;display:block}
+.mside{min-width:0;flex:1}
+.mbtns{display:flex;gap:8px;flex-wrap:wrap}
+.mbtns .btn{padding:7px 12px}
+.minfo{font-size:12.5px;margin:6px 0 0;line-height:1.5}
+.btn.rec.on{background:var(--danger);border-color:var(--danger);color:#fff}
+.recbar{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;font-variant-numeric:tabular-nums}
+.recbar .bar{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.recbar .bar i{display:block;height:100%;width:0;background:var(--danger)}
+#voicePrev{width:100%;margin-top:8px;height:40px}
+/* 大きく表示 */
+.bigqr{position:fixed;inset:0;z-index:60;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer}
+.bigqr canvas{image-rendering:pixelated;max-width:96vw;max-height:88vh}
+.bigqr p{margin:0;color:#555;font-size:13px}
 </style>
 </head>
 <body>
@@ -52,21 +73,60 @@
   <header>
     <a class="back" href="./">← ツール箱にもどる</a>
     <h1>QRコード作成</h1>
-    <p>URL・文章・Wi-Fi・連絡先を QR コードにします。入力した内容はこの端末の中だけで使われます。QR コードを読むときは<a href="qr-read.html">「QRコード読み取り」</a>へ。</p>
+    <p>URL・文章・Wi-Fi・連絡先を QR コードにします。小さな画像や短い声も入れられます。入力した内容はこの端末の中だけで使われます。QR コードを読むときは<a href="qr-read.html">「QRコード読み取り」</a>へ。</p>
   </header>
 
   <div class="qr-layout">
     <form class="box" id="form" onsubmit="return false">
       <h2>何をQRコードにする？</h2>
-      <div class="seg">
+      <div class="seg kinds">
         <label><input type="radio" name="kind" value="text" checked>URL・文章</label>
         <label><input type="radio" name="kind" value="wifi">Wi-Fi</label>
         <label><input type="radio" name="kind" value="contact">連絡先</label>
+        <label><input type="radio" name="kind" value="image">画像</label>
+        <label><input type="radio" name="kind" value="voice">声</label>
       </div>
 
       <div class="fields" data-kind="text">
         <textarea id="text" rows="4" placeholder="例）https://example.com や、伝えたい文章" spellcheck="false"></textarea>
         <div class="count" id="count"></div>
+        <div id="urlHint" hidden></div>
+      </div>
+
+      <div class="fields" data-kind="image" hidden>
+        <div class="media">
+          <div class="mprev" id="imgPrev">まだ選んでいません</div>
+          <div class="mside">
+            <div class="mbtns"><button type="button" class="btn" id="imgPick">画像を選ぶ</button></div>
+            <input type="file" id="imgFile" accept="image/*" hidden>
+            <p class="minfo" id="imgInfo"></p>
+          </div>
+        </div>
+        <div class="row"><span>画像の細かさ</span>
+          <select name="imgSize"><option value="s">あらい（QR が小さく、読みやすい）</option><option value="m" selected>ふつう</option><option value="l">こまかい（QR の模様がとても細かい）</option></select>
+        </div>
+        <div class="row"><span>色</span>
+          <select name="imgColor"><option value="color" selected>カラー</option><option value="gray">白黒（同じ大きさで少しくっきり）</option></select>
+        </div>
+        <p class="note">QR に入るのは、顔や形が分かるくらいの、とても小さな画像です（左の見本が、読み取ったときに出る画像です）。いちばんきれいに見える大きさと画質を自動で選びます。</p>
+        <p class="note">⚠ 画像の QR は、このツール箱の「QRコード読み取り」で読んだときだけ画像が出ます。スマホの標準のカメラやほかのアプリでは、意味のない文字が出ます。渡す相手にも、このツール箱で読んでもらってください。</p>
+      </div>
+
+      <div class="fields" data-kind="voice" hidden>
+        <div class="mbtns">
+          <button type="button" class="btn rec" id="recBtn">● 録音する</button>
+          <button type="button" class="btn" id="voicePick">音声ファイルを選ぶ</button>
+        </div>
+        <input type="file" id="voiceFile" accept="audio/*,video/*" hidden>
+        <div class="recbar" id="recBar" hidden><span class="bar"><i></i></span><span id="recTime">0.0 秒</span></div>
+        <audio id="voicePrev" controls hidden></audio>
+        <p class="minfo" id="voiceInfo"></p>
+        <p class="warn" id="voiceNg" hidden>この端末のブラウザでは、声の QR を作れません（PC・Android の Chrome や Edge なら作れます）。</p>
+        <div class="row"><span>音質</span>
+          <select name="voiceQ"><option value="6000" selected>ふつう（長く入る）</option><option value="8000">よい</option><option value="12000">とてもよい（短くなる）</option></select>
+        </div>
+        <p class="note">入るのは 3〜5 秒くらいです（「音質」と「汚れへの強さ」で変わります）。前後の無音は自動で切り、声の大きさもそろえます。音声ファイルは、声の始まりから使います。上の再生ボタンで、読み取ったときに聞こえる声を確かめられます（電話のような音になります）。マイクの音は、この端末の中だけで使います。</p>
+        <p class="note">⚠ 声の QR は、このツール箱の「QRコード読み取り」で読んだときだけ声が出ます。スマホの標準のカメラやほかのアプリでは、意味のない文字が出ます。渡す相手にも、このツール箱で読んでもらってください。</p>
       </div>
 
       <div class="fields" data-kind="wifi" hidden>
@@ -160,7 +220,9 @@
         <button type="button" class="btn" id="saveSvg" disabled>SVG で保存</button>
         <button type="button" class="btn" id="copy" disabled>画像をコピー</button>
         <button type="button" class="btn" id="share" hidden disabled>共有</button>
+        <button type="button" class="btn" id="big" disabled>大きく表示</button>
       </div>
+      <p class="note">「大きく表示」は、画面いっぱいに QR コードを出します（スマホの画面を見せて読んでもらうとき）。</p>
       <p class="note">SVG は拡大してもぼやけない形式です（印刷物やデザイン向け）。</p>
     </aside>
   </div>
@@ -170,10 +232,11 @@
 <script src="js/common.js"></script>
 <script src="js/qrcode.js"></script>
 <script src="js/qrread.js"></script>
+<script src="js/qrmedia.js"></script>
 <script>
 'use strict';
 const form = $('#form'), SETTINGS_KEY = 'qr-settings-v1';
-let current = null; // { q, text, label }
+let current = null; // { q, text, bytes（画像・声のとき）, label }
 
 /* ---------- 入力から QR にする文字を作る ---------- */
 // Wi-Fi の書式では \ ; , : " の前に \ を付ける決まり
@@ -184,6 +247,7 @@ const val = id => $('#' + id).value.trim();
 
 function buildText() {
   const kind = form.elements.kind.value;
+  if (kind === 'image' || kind === 'voice') return mediaPayload(kind);
   if (kind === 'text') {
     const t = $('#text').value;
     return { text: t.trim() ? t : '', label: t.trim().replace(/^https?:\/\//, '').slice(0, 24) };
@@ -351,7 +415,9 @@ function runTest() {
   const c = drawQr(newCanvas(1, 1), q, Math.max(4, Math.min(6, Math.floor(600 / total))), o);
   const t = newCanvas(c.width, c.height), x = t.getContext('2d', { willReadFrequently: true });
   x.fillStyle = '#fff'; x.fillRect(0, 0, t.width, t.height); x.drawImage(c, 0, 0);
-  const reads = cv => { try { return QRRead.scan(cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height)).some(r => r.text === current.text); } catch (e) { console.warn(e); return false; } };
+  const want = current.bytes;
+  const same = r => want ? !!r.bytes && r.bytes.length === want.length && r.bytes.every((v, i) => v === want[i]) : r.text === current.text;
+  const reads = cv => { try { return QRRead.scan(cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height)).some(same); } catch (e) { console.warn(e); return false; } };
   const ok = reads(t);
   // 小さく印刷したとき・遠くから撮ったとき（1マス 2.2 画素くらい）でも読めるか
   const k = total * 2.2 / t.width, small = ok && (k >= 1 || reads(downscale(t, Math.round(t.width * k), Math.round(t.height * k), '#fff')));
@@ -372,34 +438,252 @@ function luminance(hex) {
 function render() {
   const kind = form.elements.kind.value;
   for (const el of document.querySelectorAll('.fields')) el.hidden = el.dataset.kind !== kind;
-  const { text, label } = buildText(), o = opts();
-  const bytes = new TextEncoder().encode(text).length;
+  const built = buildText(), { text, label } = built, o = opts(), isMedia = !!built.bytes;
+  const bytes = isMedia ? built.bytes.length : new TextEncoder().encode(text).length;
   $('#count').textContent = text && kind === 'text' ? `${$('#text').value.length} 文字` : '';
+  renderUrlHint(kind);
   const warn = [];
+  if (built.error) warn.push(built.error);
   let q = null;
-  if (text) {
-    q = QR.encode(text, o.ecl);
-    if (!q) warn.push(`長すぎて QR コードにできません（今 ${bytes} バイト。日本語なら約 ${Math.floor(QR.maxBytes(o.ecl) / 3)} 文字、英数字なら約 ${QR.maxBytes(o.ecl)} 文字まで）。「汚れへの強さ」を下げると少し増えます。`);
+  if (text || isMedia) {
+    q = QR.encode(isMedia ? built.bytes : text, o.ecl);
+    if (!q) warn.push(isMedia ? 'QR コードに入りきりませんでした。' : `長すぎて QR コードにできません（今 ${bytes} バイト。日本語なら約 ${Math.floor(QR.maxBytes(o.ecl) / 3)} 文字、英数字なら約 ${QR.maxBytes(o.ecl)} 文字まで）。「汚れへの強さ」を下げると少し増えます。`);
   }
-  current = q ? { q, text, label } : null;
+  current = q ? { q, text, bytes: isMedia ? built.bytes : null, label } : null;
   $('#qr').hidden = !q; $('#empty').hidden = !!q;
-  for (const id of ['savePng', 'saveSvg', 'copy', 'share']) $('#' + id).disabled = !q;
+  $('#empty').textContent = built.busy ? (kind === 'image' ? '画像を QR に入る大きさにしています…' : '声を QR に入れています…')
+    : kind === 'image' ? '画像を選ぶと、ここに QR コードが出ます'
+    : kind === 'voice' ? '録音するか音声ファイルを選ぶと、ここに QR コードが出ます'
+    : '左に入力すると、ここに QR コードが出ます';
+  for (const id of ['savePng', 'saveSvg', 'copy', 'share', 'big']) $('#' + id).disabled = !q;
   $('#fg2Row').hidden = o.grad === 'none';
   if (q) {
     // 画面の画素にだいたい合う大きさで描く（丸い形がなめらかに見えるように）
     drawQr($('#qr'), q, Math.max(2, Math.ceil(260 * (window.devicePixelRatio || 1) / (q.size + o.margin * 2))), o);
-    $('#info').textContent = `${q.size}×${q.size} マス（バージョン ${q.version}）・保存すると約 ${pngCell(q, o) * (q.size + o.margin * 2)}px` + (o.logo ? '・画像入りなので汚れへの強さは「高い」' : '');
+    $('#info').textContent = `${q.size}×${q.size} マス（バージョン ${q.version}）・保存すると約 ${pngCell(q, o) * (q.size + o.margin * 2)}px` + (isMedia ? `・中身 ${bytes.toLocaleString()} バイト` : '') + (o.logo ? '・画像入りなので汚れへの強さは「高い」' : '');
     // 模様の色（グラデーションなら、うすいほうの色）と背景の色のちがいを見る
     const lf = o.grad === 'none' ? luminance(o.fg) : Math.max(luminance(o.fg), luminance(o.fg2));
     const lb = luminance(o.bg), ratio = (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05);
     if (lf > lb && !o.transparent) warn.push('模様の色が背景より明るいと、読み取れないアプリがあります。模様は濃い色がおすすめです。');
     else if (ratio < 3) warn.push('模様と背景の色が近いため、読み取りにくいかもしれません。');
     if (o.margin < 2) warn.push('余白が狭いと読み取りにくくなります。まわりに白い部分がない場所に貼るなら「標準」を選んでください。');
-    if (q.size > 77) warn.push('模様が細かいので、小さく印刷すると読み取りにくくなります。');
+    if (isMedia && q.size > 77) warn.push('模様がとても細かいので、画面で見せるなら「大きく表示」、印刷するなら 10cm 以上の大きさにしてください。');
+    else if (q.size > 77) warn.push('模様が細かいので、小さく印刷すると読み取りにくくなります。');
   } else $('#info').textContent = '';
   $('#warn').hidden = !warn.length; $('#warn').textContent = warn.join(' ');
   scheduleTest();
 }
+
+/* ---------- URL のヒント（QR の中では URL も文章も同じ文字。読み取るアプリが「URL の形」なら開けるようにする） ---------- */
+const TLD = /\.(com|net|org|info|biz|jp|co\.jp|ne\.jp|or\.jp|ac\.jp|go\.jp|io|co|me|app|dev|tv|xyz|site|online|shop|blog|page|tokyo|us|uk|tw|kr)(\/\S*)?$/i;
+function urlHint(raw) {
+  const t = raw.trim();
+  if (!t) return null;
+  if (/^https?:\/\/\S+$/i.test(t)) {
+    if (raw !== t) return { msg: '前後に空白や改行があります。URL として開けないアプリがあるので、消すのがおすすめです。', fix: t, fixLabel: '空白・改行を消す' };
+    return { ok: true, msg: '✓ URL の形です。スマホのカメラなどで読むと、そのページを開けます（QR の中では URL も文章も同じ文字で、読んだアプリが「URL の形か」で見分けます）。' };
+  }
+  const half = t.normalize('NFKC').replace(/[　]/g, ' ').trim();
+  if (half !== t && /^https?:\/\/\S+$/i.test(half)) return { msg: '全角の文字が入っているので、URL として開けません。', fix: half, fixLabel: '半角にする' };
+  if (!/\s/.test(t) && /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+/i.test(t) && (TLD.test(t) || /^www\./i.test(t))) {
+    return { msg: '頭に「https://」がないと、文章として扱われて開けないアプリがあります。', fix: 'https://' + t, fixLabel: '頭に https:// をつける' };
+  }
+  if (/https?:\/\/\S+/i.test(t)) return { ok: true, msg: '文章の中に URL があります。読み取るアプリによっては、押して開けません（URL だけにすると、どのアプリでも開けます）。' };
+  return null;
+}
+function renderUrlHint(kind) {
+  const box = $('#urlHint'), h = kind === 'text' ? urlHint($('#text').value) : null;
+  box.hidden = !h;
+  if (!h) return;
+  box.className = h.ok ? 'note' : 'warn';
+  box.replaceChildren(h.msg);
+  if (h.fix) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.textContent = h.fixLabel;
+    b.addEventListener('click', () => { $('#text').value = h.fix; render(); });
+    box.append(document.createElement('br'), b);
+  }
+}
+
+/* ---------- 画像・声（js/qrmedia.js。このツール箱の「QRコード読み取り」でだけ読める形） ---------- */
+const media = {
+  image: { id: 0, src: null, key: '', pending: null, result: null, error: null, url: null },
+  voice: { id: 0, src: null, key: '', pending: null, result: null, error: null, url: null },
+};
+const IMG_BUDGET = { s: 650, m: 1350, l: Infinity }; // バイト。あらい ≒ 97 マス、ふつう ≒ 137 マス（汚れへの強さ「標準」のとき）
+function mediaBudget(kind) {
+  const cap = QR.capacity(40, opts().ecl); // いちばん大きな QR に入るバイト数
+  return kind === 'voice' ? cap : Math.min(cap, IMG_BUDGET[form.elements.imgSize.value] || cap);
+}
+function mediaKey(kind) {
+  const f = form.elements;
+  return [media[kind].id, mediaBudget(kind), kind === 'image' ? f.imgColor.value : f.voiceQ.value].join('|');
+}
+function mediaPayload(kind) {
+  const m = media[kind];
+  if (!m.src) return { text: '' };
+  const key = mediaKey(kind);
+  if (m.key !== key) { updateMedia(kind, key); return { text: '', busy: true }; }
+  if (m.error || !m.result) return { text: '', error: m.error };
+  return { text: '', bytes: m.result.bytes, label: kind === 'image' ? '画像' : '声' };
+}
+async function updateMedia(kind, key) {
+  const m = media[kind];
+  if (m.pending === key) return;
+  m.pending = key;
+  let result = null, error = null;
+  try {
+    await wait(20); // 「作っています…」を先に出す
+    if (m.pending !== key) return;
+    const budget = mediaBudget(kind);
+    if (kind === 'image') result = await QRMedia.fitImage(m.src, budget, { gray: form.elements.imgColor.value === 'gray' });
+    else {
+      result = await QRMedia.encodeVoice(m.src, +form.elements.voiceQ.value, budget);
+      if (QRMedia.canDecodeVoice()) { const d = await QRMedia.decodeVoice(QRMedia.parse(result.bytes)); result.wav = QRMedia.wav(d.samples, d.rate); }
+    }
+  } catch (e) {
+    console.warn(e);
+    error = kind === 'image' ? '画像を QR に入る大きさにできませんでした。' : 'この端末では、声を QR に入れられませんでした。';
+  }
+  if (m.pending !== key) return; // そのあいだに設定が変わった
+  m.pending = null; m.key = key; m.result = result; m.error = error;
+  showMedia(kind);
+  render();
+}
+// 読み取ったときに出る画像・聞こえる声を見せる
+function showMedia(kind) {
+  const m = media[kind], r = m.result;
+  if (m.url) { URL.revokeObjectURL(m.url); m.url = null; }
+  if (kind === 'image') {
+    const box = $('#imgPrev');
+    if (r) {
+      m.url = URL.createObjectURL(new Blob([r.data], { type: r.mime }));
+      const img = new Image(); img.src = m.url; img.alt = 'QR に入る画像';
+      box.replaceChildren(img);
+      $('#imgInfo').textContent = `QR に入る画像：${r.w}×${r.h} 画素（${r.bytes.length.toLocaleString()} バイト）。左は大きくして見せています。`;
+    } else if (m.src) { box.replaceChildren('—'); $('#imgInfo').textContent = ''; }
+    return;
+  }
+  const a = $('#voicePrev');
+  a.hidden = !(r && r.wav);
+  if (r && r.wav) { m.url = URL.createObjectURL(r.wav); a.src = m.url; } else a.removeAttribute('src');
+  if (!r) { $('#voiceInfo').textContent = ''; return; }
+  const s = v => v.toFixed(1);
+  let msg = `QR に入る長さ：${s(r.seconds)} 秒`;
+  if (r.full - r.seconds > 0.1) {
+    const f = form.elements, how = [f.voiceQ.value !== '6000' && '「音質」を下げる', opts().ecl !== 'L' && (logo ? 'まん中の画像をはずす' : '「汚れへの強さ」を「低」にする')].filter(Boolean);
+    msg += `（${s(r.full)} 秒のうち、後ろの ${s(r.full - r.seconds)} 秒は入りません。` + (how.length ? `もっと入れるには、${how.join('か、')}` : '短く話して録り直してください') + '）';
+  }
+  if (m.src.tooLong) msg += '。10 秒より後は使っていません';
+  if (!r.wav) msg += '。この端末では試しに聞くことができません';
+  $('#voiceInfo').textContent = msg;
+}
+function setMedia(kind, src) {
+  const m = media[kind];
+  if (kind === 'image' && m.src) m.src.width = m.src.height = 0;
+  m.src = src; m.id++; m.key = ''; m.result = null; m.error = null;
+  render();
+}
+
+// 画像を選ぶ
+$('#imgPick').addEventListener('click', () => $('#imgFile').click());
+$('#imgFile').addEventListener('change', async () => {
+  const f = $('#imgFile').files[0];
+  $('#imgFile').value = '';
+  if (!f) return;
+  try {
+    const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' });
+    const s = Math.min(1, 512 / Math.max(bmp.width, bmp.height)); // QR に入るのは小さな画像なので、512 画素あれば十分
+    const c = downscale(bmp, Math.max(1, Math.round(bmp.width * s)), Math.max(1, Math.round(bmp.height * s)), '#fff');
+    bmp.close();
+    $('#imgPick').textContent = '画像を変える';
+    setMedia('image', c);
+  } catch (e) { toast('この画像は読み込めませんでした'); }
+});
+
+// 声：録音・音声ファイル
+const REC_MAX = 8; // 秒（入るのは 3〜5 秒くらい。前後の無音は切る）
+const rec = { mr: null, stream: null, timer: 0, t0: 0 };
+let voiceOk = false;
+QRMedia.canEncodeVoice().then(ok => {
+  voiceOk = ok;
+  $('#voiceNg').hidden = ok;
+  $('#recBtn').disabled = $('#voicePick').disabled = !ok;
+});
+async function useAudio(blob) {
+  $('#voiceInfo').textContent = '声を準備しています…';
+  try {
+    const a = await QRMedia.prepareAudio(blob, { maxSeconds: 10 });
+    if (a.quiet) { $('#voiceInfo').textContent = '声が聞こえませんでした。マイクに近づいて、もう一度録音してください。'; return; }
+    setMedia('voice', a);
+  } catch (e) {
+    console.warn(e);
+    $('#voiceInfo').textContent = 'この音声は読み込めませんでした（この形式は使えないか、ファイルがこわれています）。';
+  }
+}
+async function startRec() {
+  if (!voiceOk) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') return toast('このブラウザでは録音できません');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch (e) {
+    return toast(e.name === 'NotAllowedError' ? 'マイクの使用が許可されていません。アドレスバーの左のマークから許可できます'
+      : e.name === 'NotFoundError' ? 'マイクが見つかりませんでした' : 'マイクを使えませんでした（ほかのアプリが使っているかもしれません）');
+  }
+  const chunks = [], mr = new MediaRecorder(stream);
+  mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  mr.onstop = () => useAudio(new Blob(chunks, { type: mr.mimeType || 'audio/webm' }));
+  rec.mr = mr; rec.stream = stream; rec.t0 = performance.now();
+  mr.start();
+  $('#recBtn').classList.add('on'); $('#recBtn').textContent = '■ 止める';
+  $('#recBar').hidden = false;
+  const show = () => {
+    const t = (performance.now() - rec.t0) / 1000;
+    $('#recBar i').style.width = Math.min(100, t / REC_MAX * 100) + '%';
+    $('#recTime').textContent = `${Math.min(t, REC_MAX).toFixed(1)} 秒`;
+    if (t >= REC_MAX) stopRec();
+  };
+  show();
+  rec.timer = setInterval(show, 100);
+}
+function stopRec() {
+  clearInterval(rec.timer);
+  if (rec.mr && rec.mr.state !== 'inactive') rec.mr.stop();
+  if (rec.stream) rec.stream.getTracks().forEach(t => t.stop());
+  rec.mr = rec.stream = null;
+  $('#recBtn').classList.remove('on'); $('#recBtn').textContent = '● 録り直す';
+  $('#recBar').hidden = true;
+}
+$('#recBtn').addEventListener('click', () => (rec.mr ? stopRec() : startRec()));
+$('#voicePick').addEventListener('click', () => $('#voiceFile').click());
+$('#voiceFile').addEventListener('change', () => {
+  const f = $('#voiceFile').files[0];
+  $('#voiceFile').value = '';
+  if (!f) return;
+  if (f.size > 200 * 1024 * 1024) return toast('大きすぎるファイルです。声のところだけを短く切ったファイルを選んでください');
+  useAudio(f);
+});
+// ほかのアプリに切り替えたら録音を止める
+document.addEventListener('visibilitychange', () => { if (document.hidden && rec.mr) stopRec(); });
+
+/* ---------- 大きく表示（スマホの画面を見せて読んでもらうとき） ---------- */
+$('#big').addEventListener('click', () => {
+  if (!current) return;
+  const o = { ...opts(), transparent: false }, dpr = window.devicePixelRatio || 1;
+  const cssW = Math.min(innerWidth * 0.96, innerHeight * 0.86);
+  const c = drawQr(newCanvas(1, 1), current.q, Math.max(1, Math.floor(cssW * dpr / (current.q.size + o.margin * 2))), o);
+  c.style.width = Math.min(cssW, innerHeight * 0.86 * c.width / c.height) + 'px';
+  const ov = document.createElement('div');
+  ov.className = 'bigqr';
+  const p = document.createElement('p'); p.textContent = 'どこかをタップすると閉じます';
+  ov.append(c, p);
+  const close = () => { ov.remove(); c.width = c.height = 0; document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  ov.addEventListener('click', close);
+  document.addEventListener('keydown', onKey);
+  document.body.append(ov);
+});
 
 /* ---------- まん中の画像 ---------- */
 const LOGO_KEY = 'qr-logo-v1';
@@ -475,13 +759,14 @@ function saveSettings() {
   try {
     const f = form.elements;
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ kind: f.kind.value, ecl: f.ecl.value, fg: f.fg.value, bg: f.bg.value, transparent: f.transparent.checked, margin: f.margin.value, px: f.px.value,
-      dot: f.dot.value, eye: f.eye.value, grad: f.grad.value, fg2: f.fg2.value, logoSize: f.logoSize.value })); // 下の文字は覚えない
+      dot: f.dot.value, eye: f.eye.value, grad: f.grad.value, fg2: f.fg2.value, logoSize: f.logoSize.value,
+      imgSize: f.imgSize.value, imgColor: f.imgColor.value, voiceQ: f.voiceQ.value })); // 下の文字は覚えない
   } catch (e) { /* 保存できなくても動作には影響なし */ }
 }
 function loadSettings() {
   try {
     const d = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'), f = form.elements;
-    for (const k of ['kind', 'ecl', 'fg', 'bg', 'margin', 'px', 'dot', 'eye', 'grad', 'fg2', 'logoSize']) if (d[k] != null) f[k].value = d[k];
+    for (const k of ['kind', 'ecl', 'fg', 'bg', 'margin', 'px', 'dot', 'eye', 'grad', 'fg2', 'logoSize', 'imgSize', 'imgColor', 'voiceQ']) if (d[k] != null) f[k].value = d[k];
     if (d.transparent != null) f.transparent.checked = d.transparent;
     if (f.dot.value !== 'square' || f.eye.value !== 'square' || f.grad.value !== 'none') $('#deco').open = true; // 飾りを使っているときは、開いて見せる
   } catch (e) { /* 初回やブロック時は既定値のまま */ }

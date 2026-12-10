@@ -49,6 +49,8 @@ details.raw{margin-top:8px;font-size:12px;color:var(--muted)}
 details.raw summary{cursor:pointer}
 details.raw .text{margin-top:4px;font-size:12px}
 .miss ul{margin:4px 0 0;padding-left:18px}
+.qimg{display:block;max-width:100%;height:auto;border-radius:8px;border:1px solid var(--line);background:#fff;margin:2px 0 4px}
+.qaudio{display:block;width:100%;max-width:360px;height:40px;margin:2px 0 4px}
 </style>
 </head>
 <body>
@@ -95,6 +97,7 @@ details.raw .text{margin-top:4px;font-size:12px}
       <li>1枚の画像に QR がいくつあっても、全部読みます。画像の上の番号が、下の結果の番号です。</li>
       <li>読めないときは、QR の部分を大きめに切り取ってから入れてみてください。ぼやけている・小さすぎる・一部が隠れている QR は読めません。</li>
       <li>読み取れるのは QR コードだけです（お店の商品のバーコードなどは読めません）。</li>
+      <li>このツール箱の「QRコード作成」で作った、画像・声の QR コードも読めます（画像が出る・声を聞ける）。模様がとても細かいので、カメラで読むときは近づけて、はっきり写してください。</li>
     </ul>
   </div>
   <p class="tm">QRコードは株式会社デンソーウェーブの登録商標です。</p>
@@ -103,6 +106,7 @@ details.raw .text{margin-top:4px;font-size:12px}
 <script src="js/common.js"></script>
 <script src="js/qrcode.js"></script>
 <script src="js/qrread.js"></script>
+<script src="js/qrmedia.js"></script>
 <script>
 'use strict';
 const MAX_SIDE = 4096; // これより大きな画像は縮めて読む（メモリと時間のため）
@@ -274,11 +278,43 @@ function classify(text) {
   if (m) return { kind: 'geo', lat: m[1], lng: m[2] };
   return { kind: 'text' };
 }
-const KIND_LABEL = { url: 'URL（ウェブサイト）', wifi: 'Wi-Fi', contact: '連絡先', event: '予定', tel: '電話番号', mail: 'メール', sms: 'SMS（ショートメッセージ）', geo: '場所', text: '文章' };
+const KIND_LABEL = { url: 'URL（ウェブサイト）', wifi: 'Wi-Fi', contact: '連絡先', event: '予定', tel: '電話番号', mail: 'メール', sms: 'SMS（ショートメッセージ）', geo: '場所', text: '文章',
+  image: '画像（ツール箱の QR）', voice: '声（ツール箱の QR）', toolbox: 'ツール箱の QR', mediaMiss: 'ツール箱の QR（読み切れず）' };
+
+/* ---------- ツール箱の画像・声の QR（js/qrmedia.js） ---------- */
+function mediaBody(card, med, urls) {
+  if (med.type === 'image') {
+    const blob = new Blob([med.data], { type: med.mime }), url = URL.createObjectURL(blob);
+    urls.push(url);
+    const img = el('img', { class: 'qimg', src: url, alt: 'QR コードの中の画像' }), info = el('div', { class: 'small muted' });
+    img.addEventListener('load', () => {
+      const w = img.naturalWidth, h = img.naturalHeight, k = Math.max(1, Math.min(4, 280 / Math.max(w, h)));
+      img.style.width = Math.round(w * k) + 'px';
+      info.textContent = `${w}×${h} 画素の小さな画像です（大きくして見せています）`;
+    });
+    img.addEventListener('error', () => { info.textContent = 'この端末のブラウザでは、この画像を表示できません。'; });
+    card.append(img, info, el('div', { class: 'qbtns' }, saveBtn(() => [blob, `QRの画像.${med.mime === 'image/webp' ? 'webp' : 'jpg'}`], '画像を保存')));
+  } else if (med.type === 'voice') {
+    const box = el('div', {}, el('div', { class: 'small muted' }, '声を準備しています…'));
+    card.append(box);
+    if (!QRMedia.canDecodeVoice()) box.replaceChildren(note('この端末のブラウザでは、声を再生できません（PC・Android の Chrome や Edge なら聞けます）。', 'warn'));
+    else {
+      QRMedia.decodeVoice(med).then(d => {
+        const wav = QRMedia.wav(d.samples, d.rate), url = URL.createObjectURL(wav);
+        urls.push(url);
+        box.replaceChildren(el('audio', { class: 'qaudio', controls: '', src: url }), el('div', { class: 'small muted' }, `長さ ${med.seconds.toFixed(1)} 秒`),
+          el('div', { class: 'qbtns' }, saveBtn(() => [wav, 'QRの声.wav'], '声を保存（WAV）')));
+      }).catch(e => { console.warn(e); box.replaceChildren(note('声を再生できませんでした（QR コードの中身がこわれているかもしれません）。', 'warn')); });
+    }
+  } else if (med.type === 'newer') card.append(note('新しい版のツール箱で作られた QR コードです。このページを読み込み直す（アプリなら開き直す）と読めるかもしれません。', 'warn'));
+  else card.append(note('ツール箱の QR コードですが、中身がこわれていて読めませんでした。', 'warn'));
+  card.append(note('このツール箱の「QRコード作成」で作った、画像・声の QR コードです。'));
+}
 
 /* ---------- 結果のカード ---------- */
-function makeCard(no, r) {
-  const text = r.text, k = classify(text);
+function makeCard(no, r, urls = []) {
+  const med = r.bytes ? QRMedia.parse(r.bytes) : null;
+  const text = r.text, k = med ? { kind: med.type === 'image' || med.type === 'voice' ? med.type : 'toolbox' } : r.mediaMiss ? { kind: 'mediaMiss' } : classify(text);
   const card = el('div', { class: 'qcard' + (r.joined ? ' joined' : '') });
   card.append(el('div', { class: 'qhead' },
     el('span', { class: 'badge' }, r.joined ? 'つなげた文' : String(no)),
@@ -286,7 +322,10 @@ function makeCard(no, r) {
     r.sa && !r.joined ? el('span', { class: 'small muted' }, `分割された QR の ${r.sa.index + 1} / ${r.sa.total} 番目`) : null,
     r.joined ? el('span', { class: 'small muted' }, `分割された QR ${r.joined} 個を、順番につなげました`) : null));
 
-  if (k.kind === 'url') {
+  if (med) mediaBody(card, med, urls);
+  else if (k.kind === 'mediaMiss') {
+    card.append(note('このツール箱の画像・声の QR コードのようですが、細かい模様を読み切れませんでした。QR の部分を大きめに切り取る、もっと大きく・はっきり写す、を試してください。', 'warn'));
+  } else if (k.kind === 'url') {
     const u = k.url, warns = [];
     card.append(el('div', { class: 'small muted' }, '行き先'), el('div', { class: 'dom' }, u.hostname), el('div', { class: 'full' }, text.trim()));
     if (u.username || u.password) warns.push('アドレスに「@」が入っています。@ より前は行き先ではありません。本当の行き先は上の太字です。');
@@ -361,9 +400,10 @@ function makeBlock(name) {
   del.innerHTML = ICON.del;
   const head = el('div', { class: 'shot-head' }, el('span', { class: 'name' }, name), el('span', { class: 'sub' }, ''), del);
   const body = el('div', { class: 'shot-body wait' }, el('div', { class: 'spin' }), '読み取り中…');
-  const blk = { el: el('div', { class: 'shot' }, head, body), head, body };
+  const blk = { el: el('div', { class: 'shot' }, head, body), head, body, urls: [] };
+  blk.el._urls = blk.urls; // 画像・声の一時的なアドレス（消すときに片付ける）
   head.querySelector('.name').title = name;
-  del.addEventListener('click', () => { blk.el.remove(); refreshList(); });
+  del.addEventListener('click', () => { freeUrls(blk.el); blk.el.remove(); refreshList(); });
   $('#results').prepend(blk.el);
   refreshList();
   return blk;
@@ -373,7 +413,8 @@ function refreshList() {
   $('#listbar').hidden = !n;
   $('#count').textContent = `画像 ${n} 枚`;
 }
-$('#clear').addEventListener('click', () => { $('#results').replaceChildren(); refreshList(); });
+const freeUrls = e => (e._urls || []).forEach(u => URL.revokeObjectURL(u));
+$('#clear').addEventListener('click', () => { [...$('#results').children].forEach(freeUrls); $('#results').replaceChildren(); refreshList(); });
 
 // 見つけた QR の場所に、番号つきの枠を描いた見本
 function drawPicture(src, found) {
@@ -418,18 +459,30 @@ function showResults(blk, canvas, found) {
     const total = g.find(Boolean).sa.total;
     if (g.length === total && g.every(Boolean)) list.append(makeCard(0, { text: g.map(r => r.text).join(''), joined: total }));
   }
-  found.forEach((r, i) => list.append(makeCard(i + 1, r)));
+  found.forEach((r, i) => list.append(makeCard(i + 1, r, blk.urls)));
   blk.body.append(list);
 }
 
 /* ---------- 読み取り ---------- */
+const own = r => ({ text: r.text, bytes: r.bytes, corners: r.corners, sa: r.sa });
+const middle = r => ({ x: r.corners.reduce((s, p) => s + p.x, 0) / 4, y: r.corners.reduce((s, p) => s + p.y, 0) / 4 });
+// 同じ所にある QR（自前と読み取り機能で、文字の直し方が違っても同じもの）
+function sameSpot(a, b) {
+  const ca = middle(a), cb = middle(b), d = Math.hypot(a.corners[0].x - a.corners[2].x, a.corners[0].y - a.corners[2].y);
+  return Math.hypot(ca.x - cb.x, ca.y - cb.y) < d / 2;
+}
 async function findCodes(c) {
   const ctx = c.getContext('2d', { willReadFrequently: true });
-  const found = QRRead.scan(ctx.getImageData(0, 0, c.width, c.height)).map(r => ({ text: r.text, corners: r.corners, sa: r.sa }));
+  const found = QRRead.scan(ctx.getImageData(0, 0, c.width, c.height)).map(own);
   if (detector) {
     try {
       for (const d of await detector.detect(c)) {
-        if (d.cornerPoints && d.cornerPoints.length === 4 && !found.some(f => f.text === d.rawValue)) found.push({ text: d.rawValue, corners: d.cornerPoints });
+        if (!d.cornerPoints || d.cornerPoints.length !== 4) continue;
+        const r = { text: d.rawValue, corners: d.cornerPoints };
+        if (found.some(f => f.text === r.text || sameSpot(f, r))) continue;
+        // ツール箱の画像・声の QR は中身（バイト）が要るので、読み取り機能の文字は使わない
+        if (QRMedia.looksLike(r.text)) { r.mediaMiss = true; r.text = ''; }
+        found.push(r);
       }
     } catch (e) { /* 使えなければ自前の結果だけ */ }
   }
@@ -535,7 +588,16 @@ async function tick() {
     if (detector) {
       try { found = (await detector.detect(cam.frame)).filter(d => d.cornerPoints && d.cornerPoints.length === 4).map(d => ({ text: d.rawValue, corners: d.cornerPoints })); } catch (e) { found = []; }
     }
-    if (!found.length) found = QRRead.scan(x.getImageData(0, 0, W, H), { quick: true }).map(r => ({ text: r.text, corners: r.corners, sa: r.sa }));
+    if (found.some(f => QRMedia.looksLike(f.text))) {
+      // ツール箱の画像・声の QR：読み取り機能の文字ではなく、自前で中身（バイト）を読む。模様が細かいので、映像を元の大きさで
+      const full = newCanvas(v.videoWidth, v.videoHeight), fx = full.getContext('2d', { willReadFrequently: true });
+      fx.drawImage(v, 0, 0);
+      const mine = QRRead.scan(fx.getImageData(0, 0, full.width, full.height)).map(r => ({ ...own(r), corners: r.corners.map(p => ({ x: p.x * s, y: p.y * s })) }));
+      full.width = full.height = 0;
+      found = mine.length ? mine : found.filter(f => !QRMedia.looksLike(f.text));
+      if (!mine.length && cam.stream === stream) $('#camStatus').textContent = '画像・声の QR です。そのまま動かさず、はっきり写してください';
+    }
+    if (!found.length) found = QRRead.scan(x.getImageData(0, 0, W, H), { quick: true }).map(own);
     if (found.length && cam.stream === stream) {
       const snap = newCanvas(W, H);
       snap.getContext('2d').drawImage(cam.frame, 0, 0);
