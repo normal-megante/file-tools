@@ -45,8 +45,14 @@
 .ed-box{width:min(760px,100%)}
 .ed-body{padding:14px 16px;overflow-y:auto;min-height:0;flex:1 1 auto}
 .player{position:relative;background:#000;border-radius:10px;overflow:hidden;height:min(46vh,380px)}
-.player video{position:absolute;left:50%;top:50%;width:100%;height:100%;transform:translate(-50%,-50%);transition:transform .2s}
+.player video,.player img,.player canvas{position:absolute;left:50%;top:50%;width:100%;height:100%;transform:translate(-50%,-50%);transition:transform .2s}
+.player.checker :is(video,img,canvas){background:repeating-conic-gradient(#555 0 25%,#333 0 50%) 0 0/20px 20px}
 .player.audio{height:auto;background:none}
+.frow .tb{color:var(--accent);font-weight:600;white-space:nowrap}
+.fmtrow .seg.many label{padding:6px 0;font-size:12px}
+.bgrow{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+.bgrow input[type=color]{width:52px;height:30px;padding:0 2px;border:1px solid var(--line-strong);border-radius:6px;background:var(--panel)}
+#seqFps{width:6em}
 .player audio{width:100%}
 .ed-body h3{font-size:13px;color:var(--muted);margin:14px 0 6px;font-weight:600}
 .trim{display:grid;grid-template-columns:auto 1fr auto;gap:6px 8px;align-items:center}
@@ -62,7 +68,7 @@
       <header>
         <a class="back" href="./">← ツール箱にもどる</a>
         <h1>動画・音声の変換</h1>
-        <p>動画の形式を変える・軽くする、動画から音声を取り出す、音声の形式を変えるができます。処理はこの端末の中だけで行われます。</p>
+        <p>動画の形式を変える・軽くする、動画から音声を取り出す、音声の形式を変えるができます。透明な所のある動画（背景透過）も扱えます。処理はこの端末の中だけで行われます。</p>
       </header>
 
       <div id="noCodecs" class="warn" hidden>⚠ このブラウザは、動画・音声の作り直し（WebCodecs）に対応していません。Chrome か Edge の新しい版で開いてください。</div>
@@ -71,9 +77,9 @@
         <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         <div class="big" id="dropTitle"></div>
         <div class="muted"><span class="pc-only">またはクリックして選択（いくつでも）</span><span class="touch-only">いくつでも選べます</span></div>
-        <input type="file" id="file" accept="video/*,audio/*,.mp4,.m4v,.mov,.mkv,.webm,.ts,.mp3,.m4a,.aac,.wav,.flac,.ogg,.oga,.opus" multiple hidden>
+        <input type="file" id="file" accept="video/*,audio/*,.mp4,.m4v,.mov,.qt,.mkv,.webm,.ts,.mts,.m2ts,.3gp,.mp3,.m4a,.aac,.wav,.flac,.ogg,.oga,.opus,image/gif,image/png,image/apng,image/webp,image/jpeg,.gif,.png,.apng,.webp,.jpg,.jpeg,.bmp,.zip" multiple hidden>
       </div>
-      <p class="note">MP4・MOV（iPhone）・WebM・MKV・TS の動画と、MP3・M4A・AAC・WAV・FLAC・OGG の音声が使えます。長い動画は時間がかかります。スマホでは、終わるまで画面をつけたまま、このページを開いたままにしてください（ほかのアプリに切り替えると止まることがあります）。</p>
+      <p class="note">MP4・MOV（iPhone・ProRes・PNG・アニメーション形式も）・WebM・MKV・TS の動画と、MP3・M4A・AAC・WAV・FLAC・OGG の音声が使えます。動く GIF・PNG（APNG）・WebP と、連番の画像（2 枚以上をいっしょに選ぶか、ZIP にまとめたもの。フォルダごとドロップしても OK）も、動画として使えます。長い動画は時間がかかります。スマホでは、終わるまで画面をつけたまま、このページを開いたままにしてください（ほかのアプリに切り替えると止まることがあります）。</p>
 
       <div class="listbar" id="listbar" hidden>
         <span id="count"></span>
@@ -88,7 +94,8 @@
           <li>「目安」の大きさは、だいたいの値です。動きの多い動画は大きめに、少ない動画は小さめになります。</li>
           <li>コピー防止のついた動画（配信サービスからダウンロードしたものなど）は変換できません。</li>
           <li>作り直す（「そのまま」以外を選ぶ）と、画質や音質は少し落ちます。元のファイルはそのまま残ります。</li>
-          <li>✂ のボタンで、使う所だけ切り取ったり、横向きになった動画を回したりできます。</li>
+          <li>✂ のボタンで、使う所だけ切り取ったり、横向きになった動画を回したりできます。連番の画像は、ここで「1 秒のコマ数」も変えられます。</li>
+          <li>透明な所のある動画は、一覧に「透過あり」と出ます。透明のまま編集ソフトなどで使うときは、「背景透過」の形式を選んでください。</li>
         </ul>
       </div>
     </section>
@@ -100,19 +107,31 @@
         <div class="fmtrow"><span>動画</span>
           <div class="seg">
             <label><input type="radio" name="fmt" value="mp4">MP4</label>
+            <label><input type="radio" name="fmt" value="mov">MOV</label>
             <label><input type="radio" name="fmt" value="webm">WebM</label>
+            <label><input type="radio" name="fmt" value="mkv">MKV</label>
+          </div>
+        </div>
+        <div class="fmtrow"><span>背景透過</span>
+          <div class="seg">
+            <label><input type="radio" name="fmt" value="tmov">MOV（PNG）</label>
+            <label><input type="radio" name="fmt" value="tpng">PNG 連番</label>
+            <label><input type="radio" name="fmt" value="twebm">WebM</label>
           </div>
         </div>
         <div class="fmtrow"><span>音声だけ</span>
-          <div class="seg">
+          <div class="seg many">
             <label><input type="radio" name="fmt" value="mp3">MP3</label>
             <label><input type="radio" name="fmt" value="m4a">M4A</label>
+            <label><input type="radio" name="fmt" value="aac">AAC</label>
             <label><input type="radio" name="fmt" value="wav">WAV</label>
             <label><input type="radio" name="fmt" value="flac">FLAC</label>
             <label><input type="radio" name="fmt" value="ogg">OGG</label>
+            <label><input type="radio" name="fmt" value="opus">Opus</label>
           </div>
         </div>
         <p class="note" id="fmtNote"></p>
+        <p class="note" id="alphaNote" hidden style="color:var(--warn)"></p>
 
         <div id="vbox">
           <h2>大きさ（画面の細かさ）</h2>
@@ -125,6 +144,7 @@
           </div>
           <p class="note">短いほうの辺の画素数です（縦の動画は縦のまま縮みます）。元より大きくはしません。小さくすると、ファイルも軽くなります。</p>
 
+          <div id="vqBox">
           <h2>画質（軽さ）</h2>
           <div class="opts">
             <label class="opt"><input type="radio" name="vq" value="keep"><span><span class="t">そのまま（作り直さない）</span><span class="d">形式を変えるだけ。画質は落ちず、すぐ終わる。中身の形式が合わないとき（WebM にするときなど）は「きれい」で作り直す</span></span></label>
@@ -136,7 +156,20 @@
           <div class="limit" id="limitBox"><input type="number" id="limitMB" min="1" max="4000" step="1" inputmode="numeric"><span>MB 以下</span></div>
           <p class="note" id="limitNote" hidden></p>
           <p class="note" id="keepNote" hidden></p>
+          </div>
           <label class="chk" id="fpsBox"><input type="checkbox" id="fps30"><span>30 コマ/秒までにする<small>60 コマ/秒の動画（スマホでよくある）が軽くなります。動きのなめらかさは少し下がります</small></span></label>
+
+          <div id="bgBox" hidden>
+            <h2>透明だった所の色</h2>
+            <div class="seg">
+              <label><input type="radio" name="bg" value="#000000">黒</label>
+              <label><input type="radio" name="bg" value="#ffffff">白</label>
+              <label><input type="radio" name="bg" value="#00ff00">緑</label>
+              <label><input type="radio" name="bg" value="custom">ほかの色</label>
+            </div>
+            <div class="bgrow" id="bgCustom" hidden><input type="color" id="bgColor" aria-label="透明だった所の色"><span>← タップして色を選ぶ</span></div>
+            <p class="note">この形式は透明にできないので、透明な所（一覧に「透過あり」と出ている動画）をこの色でうめます。緑は、あとで編集ソフトのクロマキー（色を抜く機能）で抜く用です（ふちに緑が少し残ることがあります）。透明のまま使いたいときは「背景透過」の形式を選んでください。</p>
+          </div>
 
           <h2>音</h2>
           <div class="seg">
@@ -174,7 +207,12 @@
     <div class="modal-head"><b id="edTitle">切り取り・回転</b><span class="spacer"></span><button type="button" class="icon" id="edClose" title="閉じる" aria-label="閉じる">✕</button></div>
     <div class="ed-body">
       <div class="player" id="player"></div>
-      <p class="note" id="playNote" hidden>この端末では見本を再生できませんでした（変換はできることがあります）。時間は数字で入れてください。</p>
+      <p class="note" id="playNote" hidden></p>
+      <div id="seqFpsBox" hidden>
+        <h3>速さ（1 秒のコマ数）</h3>
+        <div class="rotrow"><input type="number" id="seqFps" min="1" max="120" step="any" inputmode="decimal"><span>コマ/秒</span><span class="small muted" id="seqLen"></span></div>
+        <p class="note">連番の画像を、1 秒に何枚の速さで見せるかです。ふつうの動画は 24〜30、なめらかな動きは 60。</p>
+      </div>
       <h3>使う所（切り取り）</h3>
       <div class="trim">
         <span>始め</span><input type="text" id="tStart" inputmode="decimal" placeholder="0:00" autocomplete="off"><button type="button" class="btn" id="setStart">今の位置</button>
@@ -200,12 +238,17 @@
 </div>
 
 <script src="js/common.js"></script>
+<script src="js/zip.js"></script>
+<script src="js/qtmov.js"></script>
 <script>
 'use strict';
 // =========================================================
 // 動画・音声の変換
 //   読み書きと作り直しは Mediabunny（vendor/mediabunny/。ブラウザの WebCodecs を使う）
-//   MP3・FLAC を作るときだけ、その部品（LAME・libFLAC の WASM）を読み込む
+//   MP3・FLAC を作るときだけ、その部品（LAME・libFLAC の WASM）を、ProRes を読むときだけ、その部品（TurboRes の WASM）を読み込む
+//   PNG・アニメーション・非圧縮の MOV（透過動画によくある形式）は自作の js/qtmov.js で読み、透明つきの MOV（PNG）もこれで書く
+//   動く GIF・PNG・WebP はブラウザの ImageDecoder、連番の画像は 1 枚ずつ createImageBitmap で読む
+//   Mediabunny で読めないもの・透明つきの MOV と PNG 連番は、1 コマずつ組み立てる（manualConvert）
 //   できたファイルは、なるべく端末の中の一時置き場（OPFS）に少しずつ書く（大きな動画でメモリが足りなくならないように）
 // =========================================================
 const form = $('#settings'), list = $('#files');
@@ -214,6 +257,7 @@ const LIB = {
   core: 'vendor/mediabunny/mediabunny.min.js',
   mp3: 'vendor/mediabunny/mediabunny-mp3-encoder.min.js',
   flac: 'vendor/mediabunny/mediabunny-flac-encoder.min.js',
+  prores: 'vendor/mediabunny/mediabunny-prores.min.js',
 };
 const COLORS = ['#2f6fed', '#e5534b', '#2f9e6e', '#d98a1c', '#7c5cdb', '#1f9bb4', '#c4458e', '#7a8a2a'];
 const VIDEO_ICON = SVG('<rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3"/>', 24);
@@ -221,29 +265,49 @@ const AUDIO_ICON = SVG('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/
 const EDIT_ICON = SVG('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/>');
 
 // 作れる形式
+//   vcodec・acodec：作り直すときの形式、copy：「画質：そのまま」で作り直さずに入れられる動画の形式
+//   alpha：透明な所を残せる、png：1 コマずつ PNG にする（画質は落ちない。自分で組み立てる）
+//   out：Mediabunny の出力の形式（Mp4 → Mp4OutputFormat）
 const FORMATS = {
-  mp4: { kind: 'video', ext: '.mp4', mime: 'video/mp4', vcodec: 'avc',
+  mp4: { kind: 'video', ext: '.mp4', mime: 'video/mp4', vcodec: 'avc', acodec: 'aac', copy: ['avc', 'hevc'], out: 'Mp4',
     note: 'どこでも再生できる動画です（H.264＋AAC）。迷ったらこれ。' },
-  webm: { kind: 'video', ext: '.webm', mime: 'video/webm', vcodec: 'vp9',
+  mov: { kind: 'video', ext: '.mov', mime: 'video/quicktime', vcodec: 'avc', acodec: 'aac', copy: ['avc', 'hevc'], out: 'Mov',
+    note: 'iPhone・Mac や動画編集ソフト向けの MOV です（H.264＋AAC。中身は MP4 とほぼ同じ）。透明な所は残りません（残すときは「背景透過」の MOV）。' },
+  webm: { kind: 'video', ext: '.webm', mime: 'video/webm', vcodec: 'vp9', acodec: 'opus', copy: ['vp8', 'vp9', 'av1'], out: 'WebM',
     note: 'Web 向けの動画です（VP9＋Opus）。同じ画質なら MP4 より少し小さめ。iPhone の一部のアプリでは再生できないことがあります。' },
-  mp3: { kind: 'audio', ext: '.mp3', mime: 'audio/mpeg', acodec: 'mp3', rates: [320, 192, 128, 96], lib: 'mp3',
+  mkv: { kind: 'video', ext: '.mkv', mime: 'video/x-matroska', vcodec: 'avc', acodec: 'aac', copy: ['avc', 'hevc', 'vp8', 'vp9', 'av1'], out: 'Mkv',
+    note: 'MKV です（H.264＋AAC）。パソコンの再生ソフト（VLC など）や編集ソフト向け。スマホの標準のアプリやブラウザでは再生できないことがあります。「画質：そのまま」なら、たいていの動画を作り直さずに入れられます。' },
+  tmov: { kind: 'video', alpha: true, png: true, ext: '.mov', mime: 'video/quicktime',
+    note: '透明な所を残した MOV です（PNG の動画＋非圧縮の音）。DaVinci Resolve・AviUtl2（L-SMASH Works）で、透明のまま読めることを確かめました。画質は落ちませんが、とても大きくなります（1080p の実写だと 1 秒で 50MB をこえることも）。※ ProRes 4444 では作れません（ブラウザに作る部品がないため）。' },
+  tpng: { kind: 'video', alpha: true, png: true, ext: '.zip', mime: 'application/zip',
+    note: '1 コマずつの PNG 画像を ZIP にまとめます（音は WAV にして同じ ZIP に）。透明のまま、ほとんどの編集ソフトで使えます。ZIP を展開（「すべて展開」）してから、編集ソフトで「連番の画像」として読み込んでください。とても大きくなります。' },
+  twebm: { kind: 'video', alpha: true, ext: '.webm', mime: 'video/webm', vcodec: 'vp9', acodec: 'opus', copy: [], out: 'WebM',
+    note: '透明な所を残した WebM です（VP9＋Opus）。小さく作れます。OBS や Web ページ（Chrome・Edge など）向け。※ Safari（iPhone・Mac）では透明になりません。DaVinci Resolve では透明のふちが崩れることがあり、AviUtl2 は L-SMASH Works の設定（lsmash.ini の preferred_decoders に libvpx,libvpx-vp9）がないと背景が黒くなります。編集ソフトで使うなら「MOV（PNG）」がおすすめです。' },
+  mp3: { kind: 'audio', ext: '.mp3', mime: 'audio/mpeg', acodec: 'mp3', rates: [320, 192, 128, 96], lib: 'mp3', out: 'Mp3',
     note: 'どこでも再生できる音声です。音質を少し落として小さくします。' },
-  m4a: { kind: 'audio', ext: '.m4a', mime: 'audio/mp4', acodec: 'aac', rates: [192, 160, 128, 96],
+  m4a: { kind: 'audio', ext: '.m4a', mime: 'audio/mp4', acodec: 'aac', rates: [192, 160, 128, 96], out: 'Mp4',
     note: 'iPhone などでよく使う音声です（AAC）。同じ大きさなら MP3 より少し音がよい。動画の音を取り出すときは「そのまま」で劣化なし・すぐ終わることが多いです。' },
-  wav: { kind: 'audio', ext: '.wav', mime: 'audio/wav', acodec: 'pcm-s16', lossless: true,
+  aac: { kind: 'audio', ext: '.aac', mime: 'audio/aac', acodec: 'aac', rates: [192, 160, 128, 96], out: 'Adts',
+    note: '.aac の音声です。音は M4A と同じ AAC ですが、曲名などの情報や、途中へ飛ぶための目印は入りません。「.aac で」と言われたとき向け。ふつうは M4A がおすすめ。' },
+  wav: { kind: 'audio', ext: '.wav', mime: 'audio/wav', acodec: 'pcm-s16', lossless: true, out: 'Wav',
     note: '圧縮しない音声です。音質そのままですが、とても大きくなります（1分で約 10MB）。' },
-  flac: { kind: 'audio', ext: '.flac', mime: 'audio/flac', acodec: 'flac', lossless: true, lib: 'flac',
+  flac: { kind: 'audio', ext: '.flac', mime: 'audio/flac', acodec: 'flac', lossless: true, lib: 'flac', out: 'Flac',
     note: '音質そのまま（劣化なし）で、WAV の半分くらいの大きさです。古い機器や一部のアプリでは再生できないことがあります。' },
-  ogg: { kind: 'audio', ext: '.ogg', mime: 'audio/ogg', acodec: 'opus', rates: [160, 128, 96, 64],
+  ogg: { kind: 'audio', ext: '.ogg', mime: 'audio/ogg', acodec: 'opus', rates: [160, 128, 96, 64], out: 'Ogg',
     note: 'Opus の音声です。小さくても音がきれい。ただし再生できないアプリもあります（iPhone の一部など）。' },
+  opus: { kind: 'audio', ext: '.opus', mime: 'audio/ogg', acodec: 'opus', rates: [160, 128, 96, 64], out: 'Ogg',
+    note: '.opus の音声です（中身は OGG と同じ Opus）。「.opus で」と言われたとき向け。小さくても音がきれい。再生できないアプリもあります（iPhone の一部など）。' },
 };
 const SIZES = ['orig', '1080', '720', '480', '360'];
 const VQ = ['keep', 'high', 'medium', 'low', 'limit'];
 const AQ = ['keep', 'q0', 'q1', 'q2', 'q3'];
-const CODEC_NAMES = { avc: 'H.264', hevc: 'HEVC（H.265）', vp8: 'VP8', vp9: 'VP9', av1: 'AV1', prores: 'ProRes', aac: 'AAC', opus: 'Opus', mp3: 'MP3', vorbis: 'Vorbis', flac: 'FLAC', ac3: 'AC-3', eac3: 'E-AC-3', dts: 'DTS', truehd: 'TrueHD', ulaw: 'μ-law', alaw: 'A-law' };
+const BG = ['#000000', '#ffffff', '#00ff00', 'custom'];
+const CODEC_NAMES = { avc: 'H.264', hevc: 'HEVC（H.265）', vp8: 'VP8', vp9: 'VP9', av1: 'AV1', prores: 'ProRes', aac: 'AAC', opus: 'Opus', mp3: 'MP3', vorbis: 'Vorbis', flac: 'FLAC', ac3: 'AC-3', eac3: 'E-AC-3', dts: 'DTS', truehd: 'TrueHD', ulaw: 'μ-law', alaw: 'A-law',
+  png: 'PNG', qtrle: 'アニメーション（QuickTime）', raw: '非圧縮', jpeg: 'JPEG', gif: 'GIF', apng: 'APNG', webp: 'WebP', bmp: 'BMP' };
 const codecName = c => (!c ? '不明' : CODEC_NAMES[c] || (/^pcm/.test(c) ? 'PCM' : c));
 const state = { files: [], seq: 0, loading: 0, busy: false, cancel: false, conv: null, outputs: [] };
 const HAS_CODECS = typeof VideoEncoder !== 'undefined' && typeof AudioEncoder !== 'undefined';
+const HAS_IMAGE_DECODER = typeof ImageDecoder !== 'undefined';
 $('#noCodecs').hidden = HAS_CODECS;
 
 /* ---------- 部品の読み込み（使うときだけ） ---------- */
@@ -270,6 +334,13 @@ async function prepareFormat(key) {
   registered[lib] = true;
   return M;
 }
+// ProRes（Mac の編集ソフトでよく使う形式）は、ブラウザに読む機能がないので、専用の部品を足す
+async function prepareProres() {
+  if (registered.prores) return;
+  await MB(); await loadScript(LIB.prores);
+  window.MediabunnyProres.registerProresDecoder();
+  registered.prores = true;
+}
 
 /* ---------- 時間の表示と読み取り ---------- */
 function fmtTime(s, frac = false) {
@@ -288,26 +359,46 @@ function parseTime(t) {
 }
 
 /* ---------- ファイルを入れる ---------- */
-const MEDIA_EXT = /\.(mp4|m4v|mov|mkv|webm|ts|mts|m2ts|mp3|m4a|aac|wav|flac|ogg|oga|opus|3gp)$/i;
-const isMediaFile = f => /^(video|audio)\//.test(f.type) || MEDIA_EXT.test(f.name);
+// 1 行（1 ファイル）は { src, file, name, size, outStem, info, … }
+//   src：'mb'（Mediabunny で読む）・'qt'（PNG などの MOV。js/qtmov.js）・'anim'（動く GIF・PNG・WebP）・'seq'（連番の画像）
+//   info：{ dur, t0（最初のコマの時刻）, video: { w, h（回したあとの向き）, codec, fps, canDecode, alpha（透明な所がある）, rot（元の回転情報） }, audio }
+const MEDIA_EXT = /\.(mp4|m4v|mov|qt|mkv|webm|ts|mts|m2ts|mp3|m4a|aac|wav|flac|ogg|oga|opus|3gp)$/i;
+const isMediaFile = f => MEDIA_EXT.test(f.name) || (/^(video|audio)\//.test(f.type) && !IMAGE_EXT.test(f.name));
+const isZipFile = f => /\.zip$/i.test(f.name) || /^application\/(x-)?zip/.test(f.type);
+const unsupported = why => Object.assign(new Error(why || 'unsupported'), { code: 'unsupported', why });
 async function addFiles(input) {
-  const all = [...input], use = all.filter(isMediaFile).sort((a, b) => collator.compare(a._path || a.name, b._path || b.name));
-  if (all.length > use.length) toast(`動画・音声ではないファイルを ${all.length - use.length} 件スキップしました`);
-  if (!use.length) return;
+  const all = [...input].sort((a, b) => collator.compare(a._path || a.name, b._path || b.name));
+  const media = all.filter(isMediaFile), images = all.filter(f => !isMediaFile(f) && isImageFile(f)), zips = all.filter(f => !isMediaFile(f) && !isImageFile(f) && isZipFile(f));
+  const skip = all.length - media.length - images.length - zips.length;
+  if (skip) toast(`動画・音声・画像ではないファイルを ${skip} 件スキップしました`);
+  if (!media.length && !images.length && !zips.length) return;
   const wasEmpty = !state.files.length;
   state.loading++; refresh();
   const errors = [];
+  const failed = (name, e) => {
+    console.warn(name, e);
+    errors.push(`「${name}」は読み込めませんでした${e && e.why ? `（${e.why}）` : e && e.code === 'unsupported' ? '（対応していない形式です）' : ''}`);
+  };
   try {
     const M = await MB();
-    for (const file of use) {
-      try {
-        const info = await probe(M, file);
-        addRow({ id: ++state.seq, file, name: file.name, size: file.size, info, trim: null, rot: 0, color: COLORS[state.seq % COLORS.length], result: null });
-      } catch (e) {
-        console.warn(file.name, e);
-        errors.push(`「${file.name}」は読み込めませんでした${e && e.code === 'unsupported' ? '（対応していない形式です）' : ''}`);
-      }
+    for (const file of media) {
+      try { addRow(await probeMedia(M, file)); } catch (e) { failed(file.name, e); }
       await wait(0);
+    }
+    // 画像：動くもの（GIF・APNG・WebP）は 1 つずつ、動かないものは名前の順に並べて 1 つの連番に
+    const stills = [];
+    for (const file of images) {
+      try { const r = await probeAnim(file); if (r) addRow(r); else stills.push(file); } catch (e) { failed(file.name, e); }
+      await wait(0);
+    }
+    if (stills.length >= 2) {
+      const first = stills[0], st = seqStem(first.name);
+      try {
+        addRow(await probeSeq(stills.map(f => ({ name: f._path || f.name, size: f.size, get: async () => f })), { name: `${st}（連番 ${stills.length} 枚）`, outStem: st }));
+      } catch (e) { failed(first.name, e); }
+    } else if (stills.length === 1) errors.push(`「${stills[0].name}」は動かない画像です（2 枚以上をいっしょに入れると、連番として 1 つの動画にできます）`);
+    for (const file of zips) {
+      try { addRow(await probeZip(file)); } catch (e) { failed(file.name, e); }
     }
   } catch (e) {
     console.error(e); errors.push(e.message || String(e));
@@ -321,45 +412,150 @@ async function addFiles(input) {
   clearResults(); refresh();
   if (errors.length) toast(errors.length > 1 ? `${errors[0]}（ほか ${errors.length - 1} 件も）` : errors[0]);
 }
-// 中身を調べる（長さ・画面の大きさ・形式・この端末で読めるか）
-async function probe(M, file) {
+// 中身を調べる（長さ・画面の大きさ・形式・この端末で読めるか・透明な所があるか）
+async function probeMedia(M, file) {
+  const base = { src: 'mb', file, name: file.name, size: file.size, outStem: stem(file.name) };
+  // PNG・アニメーション・非圧縮の MOV は自分で読む（Mediabunny もブラウザも読めない形式）
+  const isMov = /\.(mov|qt)$/i.test(file.name) || file.type === 'video/quicktime';
+  if (isMov) { const mov = await openQt(file); if (mov) return probeQt(M, base, mov); }
   const input = new M.Input({ source: new M.BlobSource(file), formats: M.ALL_FORMATS });
+  let unknownVideo = false, audioOnly = null;
   try {
-    if (!(await input.canRead())) { const e = new Error('unsupported'); e.code = 'unsupported'; throw e; }
+    if (!(await input.canRead())) throw unsupported();
     let v = await input.getPrimaryVideoTrack(), a = await input.getPrimaryAudioTrack();
-    if (v && !v.codec) v = null; // 音楽のジャケット画像などは動画として扱わない
-    if (!v && !a) { const e = new Error('no tracks'); e.code = 'unsupported'; throw e; }
-    const dur = await input.computeDuration();
-    const info = { dur, video: null, audio: null };
+    if (v && !v.codec) { v = null; unknownVideo = true; } // 音楽のジャケット画像などは動画として扱わない
     if (v) {
-      let fps = 0;
+      if (v.codec === 'prores') await prepareProres();
+      const info = { dur: await input.computeDuration(), t0: 0, video: null, audio: a ? await audioInfo(a) : null };
+      try { info.t0 = Math.max(0, await v.getFirstTimestamp()); } catch (e) { /* 分からなくてもよい */ }
+      let fps = 0, alpha = false;
       try { fps = (await v.computePacketStats(120)).averagePacketRate; } catch (e) { /* 分からなくてもよい */ }
-      info.video = { w: v.displayWidth, h: v.displayHeight, codec: v.codec, fps, canDecode: await v.canDecode() };
+      try { alpha = await v.canBeTransparent(); } catch (e) { /* 分からなければ不透明 */ }
+      let fullRange = false;
+      try { fullRange = (await v.getColorSpace()).fullRange === true; } catch (e) { /* 分からなければふつう */ }
+      info.video = { w: v.displayWidth, h: v.displayHeight, codec: v.codec, fps, canDecode: await v.canDecode(), alpha, fullRange, rot: v.rotation || 0 };
+      return { ...base, info };
     }
-    if (a) {
-      info.audio = { codec: a.codec, sr: a.sampleRate, ch: a.numberOfChannels, canDecode: await a.canDecode(), br: 0 };
-      try { info.audio.br = (await a.computePacketStats(300)).averageBitrate; } catch (e) { /* 分からなくてもよい */ }
-    }
-    return info;
+    if (a) audioOnly = { ...base, info: { dur: await input.computeDuration(), t0: 0, video: null, audio: await audioInfo(a) } };
   } finally { input.dispose(); }
+  // MP4 の入れ物に入った PNG などの動画かもしれない
+  if (unknownVideo && !isMov && /\.(mp4|m4v)$/i.test(file.name)) { const mov = await openQt(file); if (mov) return probeQt(M, base, mov); }
+  if (audioOnly) return audioOnly;
+  throw unsupported();
+}
+async function audioInfo(a) {
+  const r = { codec: a.codec, sr: a.sampleRate, ch: a.numberOfChannels, canDecode: await a.canDecode(), br: 0 };
+  try { r.br = (await a.computePacketStats(300)).averageBitrate; } catch (e) { /* 分からなくてもよい */ }
+  return r;
+}
+async function openQt(file) {
+  try { const mov = await QtMov.open(file); return mov.video && mov.video.samples.length ? mov : null; } catch (e) { return null; }
+}
+async function probeQt(M, base, mov) {
+  const v = mov.video, rot = v.rotation || 0, side = rot % 180 !== 0;
+  const ds = v.samples.map(x => x.d).filter(d => d > 0).sort((a, b) => a - b), md = ds.length ? ds[ds.length >> 1] : 0;
+  const info = { dur: mov.duration || v.duration, t0: 0, audio: null,
+    video: { w: side ? v.height : v.width, h: side ? v.width : v.height, codec: v.codec, fps: md ? 1 / md : 30, canDecode: true, alpha: v.alpha, rot } };
+  try {
+    // アニメーション・非圧縮は、透明つきの形でも透明を使っていないことがある（1 コマ目で確かめる）
+    const dec = QtMov.decoder(v, base.file);
+    if (v.alpha && v.codec !== 'png') { await dec.frame(0); if (dec.ignoreAlpha) info.video.alpha = false; }
+  } catch (e) { info.video.canDecode = false; info.video.why = e.message; }
+  if (mov.audio) {
+    const input = new M.Input({ source: new M.BlobSource(base.file), formats: M.ALL_FORMATS });
+    try { const a = await input.getPrimaryAudioTrack(); if (a) info.audio = await audioInfo(a); } catch (e) { console.warn('音を読めません', e); } finally { input.dispose(); }
+  }
+  return { ...base, src: 'qt', qt: mov, info };
+}
+
+// 動く GIF・PNG（APNG）・WebP なら、コマの時刻を調べる。動かない画像なら null
+async function animKind(file) {
+  const h = new Uint8Array(await file.slice(0, 32).arrayBuffer()), s = String.fromCharCode(...h);
+  if (s.startsWith('GIF8')) return 'gif';
+  if (h[0] === 0x89 && s.slice(1, 4) === 'PNG') return (await pngAnimated(file)) ? 'apng' : null;
+  if (s.startsWith('RIFF') && s.slice(8, 12) === 'WEBP') return s.slice(12, 16) === 'VP8X' && (h[20] & 2) ? 'webp' : null;
+  return null;
+}
+async function pngAnimated(file) { // 動く PNG の印（acTL）は、最初の絵のデータ（IDAT）より前にある
+  for (let p = 8, n = 0; p + 8 <= file.size && n < 300; n++) {
+    const d = new DataView(await file.slice(p, p + 8).arrayBuffer()), type = String.fromCharCode(d.getUint8(4), d.getUint8(5), d.getUint8(6), d.getUint8(7));
+    if (type === 'acTL') return true;
+    if (type === 'IDAT' || type === 'IEND') return false;
+    p += 12 + d.getUint32(0);
+  }
+  return false;
+}
+const ANIM_TYPE = { gif: 'image/gif', apng: 'image/png', webp: 'image/webp' };
+async function openImageDecoder(file, kind) {
+  const dec = new ImageDecoder({ data: await file.arrayBuffer(), type: ANIM_TYPE[kind] });
+  await dec.tracks.ready; await dec.completed;
+  return dec;
+}
+async function probeAnim(file) {
+  const kind = await animKind(file);
+  if (!kind) return null;
+  if (!HAS_IMAGE_DECODER) throw unsupported('このブラウザは動く画像を読めません。Chrome か Edge で開いてください');
+  const dec = await openImageDecoder(file, kind);
+  try {
+    const n = dec.tracks.selectedTrack.frameCount;
+    if (n <= 1) return null;
+    const times = [];
+    let t = 0, w = 0, h = 0, alpha = false;
+    for (let i = 0; i < n; i++) {
+      const { image } = await dec.decode({ frameIndex: i });
+      // 時間が 0.01 秒以下のコマは、ブラウザと同じく 0.1 秒として見せる
+      const d0 = (image.duration || 0) / 1e6, d = d0 > 0.011 ? d0 : 0.1;
+      if (!i) { w = image.displayWidth; h = image.displayHeight; }
+      if (!alpha && (!i || i === n >> 1)) alpha = hasAlpha(image);
+      times.push({ t, d }); t += d;
+      image.close();
+      if (!(i % 20)) await wait(0);
+    }
+    const ds = times.map(x => x.d).sort((a, b) => a - b), md = ds[ds.length >> 1];
+    return { src: 'anim', file, name: file.name, size: file.size, outStem: stem(file.name), anim: { kind, times },
+      info: { dur: t, t0: 0, audio: null, video: { w, h, codec: kind, fps: 1 / md, canDecode: true, alpha, rot: 0 } } };
+  } finally { dec.close(); }
+}
+// 透明な所があるか（小さく描いて調べる）
+function hasAlpha(img) {
+  const w0 = img.displayWidth || img.width, h0 = img.displayHeight || img.height, k = Math.min(1, 256 / Math.max(w0, h0));
+  const c = new OffscreenCanvas(Math.max(1, Math.round(w0 * k)), Math.max(1, Math.round(h0 * k))), g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return true;
+  return false;
+}
+// 連番の画像。items：[{ name, size, get() → Blob }]（名前の順）
+const seqStem = name => stem(name.replace(/^.*\//, '')).replace(/[\s_\-.]*\d+$/, '') || stem(name.replace(/^.*\//, ''));
+async function probeSeq(items, { name, outStem }) {
+  let bmp;
+  try { bmp = await createImageBitmap(await items[0].get(), { imageOrientation: 'from-image' }); } catch (e) { throw unsupported(`「${items[0].name}」を開けません`); }
+  const w = bmp.width, h = bmp.height, alpha = hasAlpha(bmp), fps = 30, ext = (items[0].name.match(/\.(\w+)$/) || [])[1] || '';
+  bmp.close();
+  return { src: 'seq', name, size: items.reduce((a, x) => a + x.size, 0), outStem, seq: { items, fps },
+    info: { dur: items.length / fps, t0: 0, audio: null, video: { w, h, codec: /^jpe?g|jfif$/i.test(ext) ? 'jpeg' : ext.toLowerCase(), fps, canDecode: true, alpha, rot: 0 } } };
+}
+async function probeZip(file) {
+  const z = await Zip.open(file);
+  const imgs = z.entries.filter(en => !en.dir && !en.encrypted && IMAGE_EXT.test(en.name) && !/(^|\/)(__MACOSX|\.)/.test(en.name))
+    .sort((a, b) => collator.compare(a.name, b.name));
+  if (imgs.length < 2) throw unsupported('中に画像が 2 枚以上入っていません');
+  return probeSeq(imgs.map(en => ({ name: en.name, size: en.size, get: () => z.blob(en) })), { name: `${file.name}（連番 ${imgs.length} 枚）`, outStem: stem(file.name) });
 }
 setupFileInput({ drop: $('#drop'), input: $('#file'), onFiles: addFiles, isBusy: () => state.busy });
 
 /* ---------- ファイルの一覧 ---------- */
 function addRow(f) {
+  Object.assign(f, { id: ++state.seq, trim: null, rot: 0, result: null });
+  f.color = COLORS[f.id % COLORS.length];
   const el = document.createElement('div');
   el.className = 'frow'; el.style.setProperty('--fc', f.color);
   el.innerHTML = `<span class="ficon"></span><div class="fmain"><div class="name"></div><div class="sub"></div><div class="edits"></div><div class="wl"></div><div class="est"></div><div class="res"></div></div>
     <div class="btns"><button type="button" class="icon ed" title="切り取り・回転" aria-label="切り取り・回転">${EDIT_ICON}</button><button type="button" class="icon del" title="${ACTION_LABEL.del}" aria-label="${ACTION_LABEL.del}">${ICON.del}</button></div>`;
   el.querySelector('.name').textContent = f.name; el.querySelector('.name').title = f.name;
-  const i = f.info, v = i.video, a = i.audio;
-  el.querySelector('.sub').textContent = [
-    v ? `動画 ${v.w}×${v.h}` : '音声', fmtTime(i.dur),
-    [v && codecName(v.codec), a && codecName(a.codec)].filter(Boolean).join(' / ') + (v && !a ? '（音なし）' : ''),
-    fmtSize(f.size),
-  ].join(' ・ ');
+  const v = f.info.video, a = f.info.audio;
   const warns = [];
-  if (v && !v.canDecode) warns.push(`⚠ この端末では、この動画の形式（${codecName(v.codec)}）を読めません。「画質：そのまま」の MP4 なら変換できることがあります。`);
+  if (v && !v.canDecode) warns.push(f.src === 'mb' ? `⚠ この端末では、この動画の形式（${codecName(v.codec)}）を読めません。「画質：そのまま」の MP4 なら変換できることがあります。` : `⚠ この動画は読めません（${v.why || codecName(v.codec)}）。`);
   if (a && !a.canDecode) warns.push(`⚠ この端末では、この音の形式（${codecName(a.codec)}）を読めません。`);
   el.querySelector('.wl').textContent = warns.join(' ');
   el.querySelector('.ed').addEventListener('click', () => { if (!state.busy) openEditor(f); });
@@ -372,8 +568,19 @@ function addRow(f) {
   f.el = el; state.files.push(f); list.appendChild(el);
   showRow(f);
 }
+// 中身の説明（連番は 1 秒のコマ数で長さが変わるので、毎回作る）
+function showSub(f) {
+  const i = f.info, v = i.video, a = i.audio, sub = f.el.querySelector('.sub');
+  sub.textContent = (f.src === 'seq'
+    ? [`連番 ${f.seq.items.length} 枚`, `${v.w}×${v.h}`, `${+f.seq.fps.toFixed(3)} コマ/秒`, fmtTime(i.dur), codecName(v.codec), fmtSize(f.size)]
+    : [v ? `動画 ${v.w}×${v.h}` : '音声', fmtTime(i.dur),
+      [v && codecName(v.codec), a && codecName(a.codec)].filter(Boolean).join(' / ') + (v && !a ? '（音なし）' : ''),
+      fmtSize(f.size)]).join(' ・ ');
+  if (v && v.alpha) { const b = document.createElement('span'); b.className = 'tb'; b.textContent = ' ・ 透過あり'; sub.appendChild(b); }
+}
 function showRow(f, working) {
   const el = f.el;
+  showSub(f);
   el.querySelector('.ficon').innerHTML = working ? '<div class="spin"></div>' : f.info.video ? VIDEO_ICON : AUDIO_ICON;
   const ed = [];
   if (f.trim) ed.push(`✂ ${f.trim.start != null ? fmtTime(f.trim.start, true) : '0:00'} 〜 ${f.trim.end != null ? fmtTime(f.trim.end, true) : '最後'}`);
@@ -444,15 +651,25 @@ function estimate(f) {
     return b == null ? null : { bytes: b, text: `約 ${fmtSize(b)}` };
   }
   if (!i.video) return null;
-  if (s.vq === 'limit') return { bytes: limitBytes(s), text: `${fmtSize(limitBytes(s))} 以下` };
   const d = outDims(f, s.vsize);
-  if (s.vq === 'keep' && !d.scaled && canCopyVideo(i.video.codec, s.fmt)) return { bytes: f.size * t / i.dur, text: `約 ${fmtSize(f.size * t / i.dur)}（ほぼ元のまま）` };
+  if (F.png) {
+    // PNG：1 画素あたりのバイト数の見込み。元も PNG なら、その大きさから。ほかは実写で測った多めの値
+    const v = i.video, [fn, fd] = outFps(f, s), frames = Math.max(1, Math.round(t * fn / fd));
+    let bpp = v.alpha ? 0.8 : 1.6;
+    if (f.src === 'seq' && v.codec === 'png') bpp = f.size / (v.w * v.h * f.seq.items.length);
+    else if (f.src === 'qt' && v.codec === 'png') bpp = f.qt.video.samples.reduce((a, x) => a + x.size, 0) / (v.w * v.h * f.qt.video.samples.length);
+    let b = d.w * d.h * frames * bpp;
+    if (i.audio && s.vaudio !== 'off') b += (i.audio.sr || 48000) * (i.audio.ch || 2) * 2 * t;
+    return { bytes: b, text: `約 ${fmtSize(b)}（中身しだいで大きく変わります）` };
+  }
+  if (s.vq === 'limit') return { bytes: limitBytes(s), text: `${fmtSize(limitBytes(s))} 以下` };
+  if (s.vq === 'keep' && !d.scaled && canCopy(f, s)) return { bytes: f.size * t / i.dur, text: `約 ${fmtSize(f.size * t / i.dur)}（ほぼ元のまま）` };
   const level = s.vq === 'keep' ? 'high' : s.vq;
   let fps = i.video.fps || 30;
   const fpsK = s.fps30 && fps > 31 && s.vq !== 'keep' ? 30 / fps : 1;
   const vb = videoBitrate(F.vcodec, d.w, d.h, level) * (fpsK < 1 ? 0.8 : 1);
   // 音：同じ形式ならそのまま（だいたい 128k〜192k）、ちがえば Mediabunny の標準の音質（AAC 192k・Opus 130k）
-  const ab = i.audio && s.vaudio !== 'off' ? (sameAudio(i.audio.codec, s.fmt) ? 160000 : s.fmt === 'mp4' ? 192000 : 130000) : 0;
+  const ab = i.audio && s.vaudio !== 'off' ? (sameAudio(i.audio.codec, s.fmt) ? 160000 : F.acodec === 'aac' ? 192000 : 130000) : 0;
   const b = (vb + ab) * t / 8;
   return { bytes: b, text: `約 ${fmtSize(b)}` };
 }
@@ -468,15 +685,31 @@ async function monoBitrate(M, codec, br, sampleRate) {
   }
   return br;
 }
-// 「そのまま」で中身をコピーできるか。MP4 に VP9・AV1 を入れると iPhone などで再生できないので、H.264・HEVC だけ
-const canCopyVideo = (codec, fmt) => (fmt === 'mp4' ? ['avc', 'hevc'].includes(codec) : ['vp8', 'vp9', 'av1'].includes(codec));
-const sameAudio = (codec, fmt) => ({ mp4: ['aac'], m4a: ['aac'], mp3: ['mp3'], ogg: ['opus', 'vorbis'], webm: ['opus', 'vorbis'] }[fmt] || []).includes(codec);
+// 「そのまま」で中身をコピーできるか。MP4 に VP9・AV1 を入れると iPhone などで再生できないので、H.264・HEVC だけ。
+// 自分で読む動画（PNG の MOV・動く画像・連番）と、透明な所を色でうめるときは、作り直す
+const canCopy = (f, s) => f.src === 'mb' && !(f.info.video.alpha && !FORMATS[s.fmt].alpha) && (FORMATS[s.fmt].copy || []).includes(f.info.video.codec);
+const sameAudio = (codec, fmt) => ({ mp4: ['aac'], mov: ['aac'], mkv: ['aac'], m4a: ['aac'], aac: ['aac'], mp3: ['mp3'], ogg: ['opus', 'vorbis'], opus: ['opus'], webm: ['opus', 'vorbis'], twebm: ['opus', 'vorbis'] }[fmt] || []).includes(codec);
+// 1 コマずつ組み立てるときの、1 秒のコマ数（[分子, 分母]。29.97 などは 30000/1001）
+function outFps(f, s) {
+  const F = FORMATS[s.fmt], r = f.src === 'seq' ? f.seq.fps : f.info.video.fps || 30;
+  if (s.fps30 && (s.vq !== 'keep' || F.png) && r > 31) return [30, 1];
+  return snapRate(r, f.src === 'mb' ? 0.03 : 0.002); // スマホの動画は 1 秒のコマ数が少しゆれるので、近い整数に
+}
+function snapRate(r, tol) {
+  for (const n of [24000, 30000, 60000, 120000]) if (Math.abs(r - n / 1001) < 0.005) return [n, 1001];
+  const ri = Math.round(r);
+  if (ri >= 1 && Math.abs(r - ri) < tol * r) return [ri, 1];
+  const ms = Math.max(1, Math.round(1000 / r)), gcd = (a, b) => (b ? gcd(b, a % b) : a), g = gcd(1000, ms);
+  return [1000 / g, ms / g];
+}
+const bgOf = s => (s.bg === 'custom' ? s.bgColor : s.bg);
 
 /* ---------- 設定 ---------- */
 const SETTINGS_KEY = 'media-settings-v1';
 const settings = () => {
   const e = form.elements;
-  return { fmt: e.fmt.value, vsize: e.vsize.value, vq: e.vq.value, limitMB: parseFloat($('#limitMB').value), fps30: $('#fps30').checked, vaudio: e.vaudio.value, aq: e.aq ? e.aq.value : 'q1', mono: $('#mono').checked };
+  return { fmt: e.fmt.value, vsize: e.vsize.value, vq: e.vq.value, limitMB: parseFloat($('#limitMB').value), fps30: $('#fps30').checked, vaudio: e.vaudio.value, aq: e.aq ? e.aq.value : 'q1', mono: $('#mono').checked,
+    bg: e.bg.value, bgColor: $('#bgColor').value };
 };
 function buildAq() {
   const F = FORMATS[form.elements.fmt.value], cur = form.elements.aq ? form.elements.aq.value : (loadedAq || 'q1');
@@ -494,14 +727,22 @@ function updatePanel() {
   $('#aqBox').hidden = !!F.lossless;
   $('#losslessNote').hidden = !F.lossless;
   if (F.kind === 'audio') buildAq();
-  // 大きさを変えるなら作り直すので「そのまま」は選べない
+  // 大きさを変えるなら作り直すので「そのまま」は選べない（透明つきの WebM も、いつも作り直す）
   const keepRadio = form.querySelector('input[name="vq"][value="keep"]');
-  keepRadio.disabled = s.vsize !== 'orig';
+  keepRadio.disabled = keepDisabled();
   keepRadio.closest('.opt').style.opacity = keepRadio.disabled ? 0.45 : '';
   if (keepRadio.disabled && s.vq === 'keep') form.elements.vq.value = 'medium';
   const s2 = settings();
+  $('#vqBox').hidden = !!F.png;
   $('#limitBox').hidden = s2.vq !== 'limit';
-  $('#fpsBox').hidden = s2.vq === 'keep';
+  $('#fpsBox').hidden = s2.vq === 'keep' && !F.png;
+  // 透明な所の色（透明にできない形式のときだけ）
+  const videos = state.files.filter(f => f.info.video), withAlpha = videos.filter(f => f.info.video.alpha);
+  $('#bgBox').hidden = F.kind !== 'video' || !!F.alpha || !withAlpha.length;
+  $('#bgCustom').hidden = s2.bg !== 'custom';
+  const an = $('#alphaNote'), opaque = F.alpha ? videos.filter(f => !f.info.video.alpha) : [];
+  an.hidden = !opaque.length;
+  an.textContent = `※ ${opaque.length === videos.length ? '' : opaque.length + ' ファイルは'}透明な所のない動画なので、透明にはなりません（背景もそのまま入ります）。`;
   // サイズを決めるとき：短すぎる上限への注意
   const ln = $('#limitNote');
   ln.hidden = s2.vq !== 'limit';
@@ -517,10 +758,13 @@ function updatePanel() {
       : '上限より少し小さめに作ります（こえたときは自動で作り直します）。長い動画ほど、画質は下がります。';
     ln.style.color = tight ? 'var(--warn)' : '';
   }
-  const kn = $('#keepNote'), mis = s2.vq === 'keep' ? state.files.filter(f => f.info.video && !canCopyVideo(f.info.video.codec, s2.fmt)) : [];
-  const hevc = s2.vq === 'keep' && s2.fmt === 'mp4' && state.files.some(f => f.info.video && f.info.video.codec === 'hevc');
+  const keep = s2.vq === 'keep' && F.kind === 'video' && !F.png;
+  const kn = $('#keepNote'), mis = keep ? videos.filter(f => !canCopy(f, s2)) : [];
+  const fill = mis.filter(f => f.info.video.alpha && !F.alpha), other = mis.filter(f => !fill.includes(f));
+  const hevc = keep && ['mp4', 'mov'].includes(s2.fmt) && state.files.some(f => f.src === 'mb' && f.info.video && f.info.video.codec === 'hevc');
   kn.hidden = !mis.length && !hevc;
-  kn.textContent = (mis.length ? `※ ${mis.length === state.files.length ? '' : mis.length + ' ファイルは'}中身の形式（${[...new Set(mis.map(f => codecName(f.info.video.codec)))].join('・')}）がこの形式に入らないので、「きれい」で作り直します。` : '')
+  kn.textContent = (other.length ? `※ ${other.length === videos.length ? '' : other.length + ' ファイルは'}中身の形式（${[...new Set(other.map(f => codecName(f.info.video.codec)))].join('・')}）がこの形式に入らないので、「きれい」で作り直します。` : '')
+    + (fill.length ? `※ 透明な所のある動画は、透明な所を色でうめるので、「きれい」で作り直します。` : '')
     + (hevc ? '※ HEVC（H.265）の動画は、そのまま入れます。古いパソコンなどでは再生できないことがあります（そのときは「きれい」にすると H.264 で作り直します）。' : '');
   const mk = $('#make');
   mk.textContent = n > 1 ? `${n} ファイルを変換して保存` : '変換して保存';
@@ -533,8 +777,8 @@ function saveSettings() {
 }
 function loadSettings() {
   const e = form.elements;
-  e.fmt.value = 'mp4'; e.vsize.value = 'orig'; e.vq.value = 'medium'; e.vaudio.value = 'keep';
-  $('#limitMB').value = 25; $('#fps30').checked = true; $('#mono').checked = false;
+  e.fmt.value = 'mp4'; e.vsize.value = 'orig'; e.vq.value = 'medium'; e.vaudio.value = 'keep'; e.bg.value = '#000000';
+  $('#limitMB').value = 25; $('#fps30').checked = true; $('#mono').checked = false; $('#bgColor').value = '#0047bb';
   try {
     const d = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
     if (d.fmt in FORMATS) e.fmt.value = d.fmt;
@@ -545,8 +789,11 @@ function loadSettings() {
     if (['keep', 'off'].includes(d.vaudio)) e.vaudio.value = d.vaudio;
     if (AQ.includes(d.aq)) loadedAq = d.aq;
     if (typeof d.mono === 'boolean') $('#mono').checked = d.mono;
+    if (BG.includes(d.bg)) e.bg.value = d.bg;
+    if (/^#[0-9a-f]{6}$/i.test(d.bgColor)) $('#bgColor').value = d.bgColor;
   } catch (err) { /* 初回やブロック時は既定値のまま */ }
 }
+const keepDisabled = () => form.elements.vsize.value !== 'orig' || form.elements.fmt.value === 'twebm';
 form.addEventListener('change', () => { clearResults(); updatePanel(); saveSettings(); });
 $('#limitMB').addEventListener('input', () => { updatePanel(); saveSettings(); });
 
@@ -554,15 +801,34 @@ $('#limitMB').addEventListener('input', () => { updatePanel(); saveSettings(); }
 const ed = { f: null, url: null, rot: 0, media: null };
 function openEditor(f) {
   ed.f = f; ed.rot = f.rot;
-  const isVideo = !!f.info.video, p = $('#player');
-  ed.url = URL.createObjectURL(f.file);
-  p.innerHTML = isVideo ? '<video controls playsinline preload="metadata"></video>' : '<audio controls preload="metadata"></audio>';
+  const isVideo = !!f.info.video, p = $('#player'), note = $('#playNote');
   p.classList.toggle('audio', !isVideo);
-  ed.media = p.firstChild;
-  ed.media.addEventListener('error', () => { $('#playNote').hidden = false; });
-  ed.media.addEventListener('loadedmetadata', showRot);
-  ed.media.src = ed.url;
-  $('#playNote').hidden = true;
+  p.classList.toggle('checker', !!(isVideo && f.info.video.alpha)); // 透明な所は市松模様に見せる
+  note.hidden = true;
+  ed.url = null;
+  if (f.src === 'mb') {
+    ed.url = URL.createObjectURL(f.file);
+    p.innerHTML = isVideo ? '<video controls playsinline preload="metadata"></video>' : '<audio controls preload="metadata"></audio>';
+    ed.media = p.firstChild;
+    ed.media.addEventListener('error', () => { note.textContent = 'この端末では見本を再生できませんでした（変換はできることがあります）。時間は数字で入れてください。'; note.hidden = false; });
+    ed.media.addEventListener('loadedmetadata', showRot);
+    ed.media.src = ed.url;
+  } else {
+    // ブラウザで再生できない形式：動く画像はそのまま <img> で、ほかは 1 コマ目を見せる
+    note.textContent = f.src === 'anim' ? 'ここでは止めたり、位置を選んだりできません。時間は数字で入れてください。' : 'この形式は、ここでは再生できません（変換はできます）。見本は 1 コマ目です。時間は数字で入れてください。';
+    note.hidden = false;
+    if (f.src === 'anim') {
+      ed.url = URL.createObjectURL(f.file);
+      p.innerHTML = '<img alt="">'; ed.media = p.firstChild;
+      ed.media.addEventListener('load', showRot); ed.media.src = ed.url;
+    } else {
+      p.innerHTML = '<canvas></canvas>'; ed.media = p.firstChild;
+      firstFrame(f, ed.media).then(showRot).catch(e => { console.warn(e); note.textContent = '見本を出せませんでした。時間は数字で入れてください。'; });
+    }
+  }
+  $('#setStart').disabled = $('#setEnd').disabled = f.src !== 'mb';
+  $('#seqFpsBox').hidden = f.src !== 'seq';
+  if (f.src === 'seq') { $('#seqFps').value = +f.seq.fps.toFixed(3); showSeqLen(); }
   $('#rotBox').hidden = !isVideo;
   $('#tStart').value = f.trim && f.trim.start != null ? fmtTime(f.trim.start, true) : '';
   $('#tEnd').value = f.trim && f.trim.end != null ? fmtTime(f.trim.end, true) : '';
@@ -572,8 +838,8 @@ function openEditor(f) {
 }
 function closeEditor() {
   if (!ed.f) return;
-  if (ed.media) { ed.media.pause(); ed.media.removeAttribute('src'); ed.media.load(); }
-  URL.revokeObjectURL(ed.url);
+  if (ed.media && ed.media.pause) { ed.media.pause(); ed.media.removeAttribute('src'); ed.media.load(); }
+  if (ed.url) URL.revokeObjectURL(ed.url);
   $('#player').textContent = '';
   ed.f = null; ed.media = null;
   $('#edModal').hidden = true;
@@ -581,9 +847,9 @@ function closeEditor() {
 function showRot() {
   $('#rotLabel').textContent = ed.rot ? `今：${ed.rot === 90 ? '右に 90°' : ed.rot === 180 ? '180°' : '左に 90°'}` : '今：回さない';
   const v = ed.media;
-  if (!v || v.tagName !== 'VIDEO') return;
+  if (!v || v.tagName === 'AUDIO') return;
   // 回したあとの形が枠に収まる大きさにしてから回す（横向き⇔縦向きで大きさが変わるため）
-  const p = $('#player'), vw = v.videoWidth, vh = v.videoHeight;
+  const p = $('#player'), vw = v.videoWidth || v.naturalWidth || v.width, vh = v.videoHeight || v.naturalHeight || v.height;
   if (vw && vh) {
     const side = ed.rot % 180 !== 0, k = Math.min(p.clientWidth / (side ? vh : vw), p.clientHeight / (side ? vw : vh));
     v.style.width = vw * k + 'px'; v.style.height = vh * k + 'px';
@@ -597,8 +863,21 @@ $('#setEnd').addEventListener('click', () => { if (ed.media) $('#tEnd').value = 
 $('#edReset').addEventListener('click', () => { $('#tStart').value = ''; $('#tEnd').value = ''; ed.rot = 0; showRot(); });
 $('#edClose').addEventListener('click', closeEditor);
 $('#edCancel').addEventListener('click', closeEditor);
+// 連番の 1 秒のコマ数
+const seqFpsVal = () => { const v = parseFloat(String($('#seqFps').value).replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))); return v >= 0.1 && v <= 240 ? v : NaN; };
+function showSeqLen() {
+  const r = seqFpsVal();
+  $('#seqLen').textContent = ed.f && isFinite(r) ? `→ 長さ ${fmtTime(ed.f.seq.items.length / r, true)}` : '';
+}
+$('#seqFps').addEventListener('input', showSeqLen);
 $('#edOk').addEventListener('click', () => {
-  const f = ed.f, dur = f.info.dur;
+  const f = ed.f;
+  let dur = f.info.dur, fps = 0;
+  if (f.src === 'seq') {
+    fps = seqFpsVal();
+    if (!isFinite(fps)) return toast('1 秒のコマ数は 0.1〜240 の数で入れてください');
+    dur = f.seq.items.length / fps;
+  }
   let s = parseTime($('#tStart').value), e = parseTime($('#tEnd').value);
   if (Number.isNaN(s) || Number.isNaN(e)) return toast('時間は「分:秒」で入れてください（例：1:05.5）');
   if (s != null && s <= 0.05) s = null;
@@ -608,6 +887,7 @@ $('#edOk').addEventListener('click', () => {
   if (e != null && e < 0.2) return toast('終わりが短すぎます');
   f.trim = s == null && e == null ? null : { start: s, end: e };
   f.rot = ed.rot;
+  if (f.src === 'seq') { f.seq.fps = fps; f.info.video.fps = fps; f.info.dur = dur; }
   f.result = null; dropOutput(f);
   closeEditor(); showRow(f); updatePanel();
 });
@@ -626,6 +906,23 @@ async function tempTarget(M, name) {
     if (!fh.createWritable) return null;
     const w = await fh.createWritable();
     return { target: new M.StreamTarget(w, { chunked: true }), file: () => fh.getFile(), remove: () => dir.removeEntry(name).catch(() => {}) };
+  } catch (e) { console.warn('一時置き場が使えません', e); return null; }
+}
+// 自分で組み立てるとき（透明つきの MOV・PNG 連番の ZIP）の書き先。{ write(u8), writeAt(位置, u8), finish() → File }
+async function tempSink(name) {
+  try {
+    if (!navigator.storage || !navigator.storage.getDirectory) return null;
+    const root = await navigator.storage.getDirectory(), dir = await root.getDirectoryHandle(TMP_DIR, { create: true });
+    const fh = await dir.getFileHandle(name, { create: true });
+    if (!fh.createWritable) return null;
+    const w = await fh.createWritable();
+    let size = 0, open = true;
+    const sink = {
+      async write(u8) { await w.write({ type: 'write', position: size, data: u8 }); size += u8.length; },
+      async writeAt(pos, u8) { await w.write({ type: 'write', position: pos, data: u8 }); },
+      async finish() { await w.close(); open = false; return fh.getFile(); },
+    };
+    return { sink, file: () => fh.getFile(), remove: async () => { if (open) { open = false; try { await w.abort(); } catch (e) { /* もう閉じていてもよい */ } } dir.removeEntry(name).catch(() => {}); } };
   } catch (e) { console.warn('一時置き場が使えません', e); return null; }
 }
 async function clearTemp() {
@@ -650,15 +947,23 @@ const REASONS = {
 };
 async function convertOne(f, s, onProgress) {
   const F = FORMATS[s.fmt], i = f.info;
-  if (F.kind === 'audio' && !i.audio) throw new Error('このファイルには音が入っていません');
+  if (F.kind === 'audio' && !i.audio) throw new Error(f.src === 'anim' || f.src === 'seq' ? '画像には音が入っていません' : 'このファイルには音が入っていません');
   if (F.kind === 'video' && !i.video) throw new Error('音声のファイルは動画にできません（「音声だけ」の形式を選んでください）');
+  if (F.kind === 'video' && f.src !== 'mb' && !i.video.canDecode) throw new Error(i.video.why || 'この動画は読めません');
   const M = await prepareFormat(s.fmt);
-  const input = new M.Input({ source: new M.BlobSource(f.file), formats: M.ALL_FORMATS });
-  const name = sanitize(stem(f.name)) || 'media';
+  if (i.video && i.video.codec === 'prores') await prepareProres();
+  // 1 コマずつ組み立てるもの：Mediabunny で読めない動画（PNG の MOV・動く画像・連番）、透明つきの MOV・PNG 連番、
+  // 透明な所を色でうめるとき、フルレンジ（明るさの幅が広い印つき）の動画を VP9 以外で作り直すとき
+  //   （後の 2 つは、Mediabunny の作り直し（Conversion）だと色が濃くなった。2026-12-10）
+  const copyOk = F.kind === 'video' && !F.png && s.vq === 'keep' && !outDims(f, s.vsize).scaled && canCopy(f, s);
+  const manual = F.kind === 'video' && (f.src !== 'mb' || F.png || (!copyOk && ((i.video.alpha && !F.alpha) || (i.video.fullRange && F.vcodec !== 'vp9'))));
+  const input = f.file ? new M.Input({ source: new M.BlobSource(f.file), formats: M.ALL_FORMATS }) : null;
+  const name = sanitize(f.outStem) || 'media';
   dropOutput(f);
   const t = span(f), why = [];
-  let video, audio, vb = 0;
-  if (F.kind === 'audio') {
+  if (manual && s.vq === 'keep' && !F.png) why.push(i.video.alpha && !F.alpha && (F.copy || []).includes(i.video.codec) ? '透明な所を色でうめるので作り直しました' : '形式が合わないので作り直しました');
+  let video, audio, vb = F.kind === 'video' && !F.png && s.vq === 'limit' ? limitVideoBitrate(f, s) : 0;
+  if (manual) { /* manualConvert で決める */ } else if (F.kind === 'audio') {
     video = { discard: true };
     audio = { codec: F.acodec };
     const mono = s.mono && i.audio.ch > 1;
@@ -675,32 +980,29 @@ async function convertOne(f, s, onProgress) {
     video = {};
     if (d.scaled) { video.width = d.w; video.height = d.h; video.fit = 'fill'; }
     if (f.rot) video.rotate = f.rot;
-    const copyOk = s.vq === 'keep' && !d.scaled && canCopyVideo(i.video.codec, s.fmt);
     if (!copyOk) {
-      // 作り直す。MP4 は H.264、WebM は VP9（作れなければ、作れるもの）
+      // 作り直す。MP4・MOV・MKV は H.264、WebM は VP9（作れなければ、作れるもの）
       if (await M.canEncodeVideo(F.vcodec, { width: d.w, height: d.h })) video.codec = F.vcodec;
-      if (s.vq === 'limit') {
-        vb = limitVideoBitrate(f, s);
-        video.quality = new M.Quality({ bitrate: vb, bitrateMode: 'constant' });
-      } else video.quality = new M.Quality(s.vq === 'keep' ? 'high' : s.vq);
+      else if (F.alpha) throw new Error(`この端末では、透明つきの動画（${codecName(F.vcodec)}）を作れません`);
+      video.quality = vb ? new M.Quality({ bitrate: vb, bitrateMode: 'constant' }) : new M.Quality(s.vq === 'keep' ? 'high' : s.vq);
       if (s.fps30 && s.vq !== 'keep' && i.video.fps > 31) video.frameRate = 30;
       if (s.vq === 'keep') why.push('形式が合わないので作り直しました');
+      if (F.alpha) { video.alpha = 'keep'; video.forceTranscode = true; }
     }
     if (s.vaudio === 'off') audio = { discard: true };
     else {
-      // 音は MP4 なら AAC、WebM なら Opus に（どの機器でも再生できるように。同じ形式ならそのまま使う）
+      // 音は MP4・MOV・MKV なら AAC、WebM なら Opus に（どの機器でも再生できるように。同じ形式ならそのまま使う）
       audio = {};
-      const ac = s.fmt === 'mp4' ? 'aac' : 'opus';
-      if (await M.canEncodeAudio(ac)) audio.codec = ac;
-      if (s.vq === 'limit') audio.quality = new M.Quality({ bitrate: LIMIT_AUDIO });
+      if (await M.canEncodeAudio(F.acodec)) audio.codec = F.acodec;
+      if (vb) audio.quality = new M.Quality({ bitrate: LIMIT_AUDIO });
     }
   }
   const trim = f.trim ? { ...(f.trim.start != null ? { start: f.trim.start } : {}), ...(f.trim.end != null ? { end: f.trim.end } : {}) } : undefined;
-  const newFormat = () => (s.fmt === 'mp4' || s.fmt === 'm4a' ? new M.Mp4OutputFormat() : s.fmt === 'webm' ? new M.WebMOutputFormat()
-    : s.fmt === 'mp3' ? new M.Mp3OutputFormat() : s.fmt === 'wav' ? new M.WavOutputFormat() : s.fmt === 'flac' ? new M.FlacOutputFormat() : new M.OggOutputFormat());
+  const newFormat = () => new M[F.out + 'OutputFormat']();
 
   // 1回変換する。できたもの（一時置き場のファイルか、メモリの中）を返す
   async function runOnce(pass) {
+    if (manual) return manualConvert(f, s, M, F, { vb, why, first: pass === 1, onProgress: p => onProgress(p, pass) });
     let tmp = await tempTarget(M, `${f.id}-${Date.now()}${F.ext}`);
     const output = new M.Output({ format: newFormat(), target: tmp ? tmp.target : new M.BufferTarget() });
     try {
@@ -736,14 +1038,208 @@ async function convertOne(f, s, onProgress) {
       if (next < 30000) break;
       if (r.tmp) r.tmp.remove();
       vb = next;
-      video.quality = new M.Quality({ bitrate: vb, bitrateMode: 'constant' });
+      if (video) video.quality = new M.Quality({ bitrate: vb, bitrateMode: 'constant' });
     }
     if (vb && r.blob.size > limitBytes(s)) why.push('上限より少し大きくなりました。「大きさ」を小さくするか、上限を大きくしてください');
     f.tmp = r.tmp;
-    const outName = stem(f.name).toLowerCase() + F.ext === f.name.toLowerCase() ? `${name}_変換${F.ext}` : name + F.ext;
-    return { file: new File([r.blob], outName, { type: F.mime }), why: why.join('・') };
+    const outName = f.file && (f.outStem + F.ext).toLowerCase() === f.name.toLowerCase() ? `${name}_変換${F.ext}` : name + F.ext;
+    return { file: new File([r.blob], outName, { type: F.mime }), why: [...new Set(why)].join('・') };
   } finally {
-    input.dispose();
+    if (input) input.dispose();
+  }
+}
+/* ---------- 1 コマずつ組み立てる ---------- */
+// 元のコマを順に取り出す（start〜end 秒）。{ img, t（元の時刻）, close? }
+async function* readFrames(f, M, start, end, W, H) {
+  if (f.src === 'mb') {
+    const input = new M.Input({ source: new M.BlobSource(f.file), formats: M.ALL_FORMATS });
+    try {
+      const v = await input.getPrimaryVideoTrack();
+      // 回す・縮めるは読むときに（W×H は回したあとの向き）。透明な所も残す
+      const sink = new M.CanvasSink(v, { width: W, height: H, fit: 'fill', rotation: ((v.rotation || 0) + f.rot) % 360, alpha: true, poolSize: 1 });
+      for await (const w of sink.canvases(start, end)) yield { img: w.canvas, t: w.timestamp };
+    } finally { input.dispose(); }
+  } else if (f.src === 'qt') {
+    const v = f.qt.video, S = v.samples, dec = QtMov.decoder(v, f.file);
+    let k = 0, c = null;
+    while (k + 1 < S.length && S[k + 1].t <= start + 1e-6) k++;
+    for (; k < S.length && S[k].t < end; k++) {
+      const fr = await dec.frame(k);
+      if (fr.image) { const b = await createImageBitmap(fr.image); yield { img: b, t: S[k].t, close: () => b.close() }; continue; }
+      if (!c) c = new OffscreenCanvas(fr.width, fr.height);
+      c.getContext('2d').putImageData(new ImageData(fr.rgba, fr.width, fr.height), 0, 0);
+      yield { img: c, t: S[k].t };
+    }
+  } else if (f.src === 'anim') {
+    const T = f.anim.times, dec = await openImageDecoder(f.file, f.anim.kind);
+    try {
+      let k = 0;
+      while (k + 1 < T.length && T[k + 1].t <= start + 1e-6) k++;
+      for (; k < T.length && T[k].t < end; k++) {
+        const { image } = await dec.decode({ frameIndex: k });
+        yield { img: image, t: T[k].t, close: () => image.close() };
+      }
+    } finally { dec.close(); }
+  } else {
+    const it = f.seq.items, step = 1 / f.seq.fps;
+    for (let k = Math.max(0, Math.floor(start / step + 1e-6)); k < it.length && k * step < end; k++) {
+      const b = await createImageBitmap(await it[k].get(), { imageOrientation: 'from-image' });
+      yield { img: b, t: k * step, close: () => b.close() };
+    }
+  }
+}
+// 絵を W×H に描く。rot：時計回りの角度、bg：下に塗る色（null なら透明のまま）、contain：縦横比を保って収める（大きさのちがう連番の画像）
+function compose(g, img, W, H, rot, bg, contain) {
+  g.save();
+  if (bg) { g.fillStyle = bg; g.fillRect(0, 0, W, H); } else g.clearRect(0, 0, W, H);
+  g.imageSmoothingQuality = 'high';
+  g.translate(W / 2, H / 2);
+  if (rot) g.rotate(rot * Math.PI / 180);
+  const side = rot % 180 !== 0, bw = side ? H : W, bh = side ? W : H;
+  let dw = bw, dh = bh;
+  if (contain) { const iw = img.displayWidth || img.width, ih = img.displayHeight || img.height, k = Math.min(bw / iw, bh / ih); dw = iw * k; dh = ih * k; }
+  g.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+  g.restore();
+}
+// ✂ の窓の見本（1 コマ目。元の回転情報は当てる）
+async function firstFrame(f, canvas) {
+  const v = f.info.video, M = await MB();
+  canvas.width = v.w; canvas.height = v.h;
+  for await (const fr of readFrames({ ...f, rot: 0 }, M, f.info.t0 || 0, f.info.dur, v.w, v.h)) {
+    try { compose(canvas.getContext('2d'), fr.img, v.w, v.h, f.src === 'mb' ? 0 : (v.rot || 0) % 360, null, f.src === 'seq'); } finally { if (fr.close) fr.close(); }
+    break;
+  }
+}
+// 音を start〜end だけ取り出す。next() → AudioSample（時刻は start からの秒）か null
+async function openAudio(M, f, start, end) {
+  const input = new M.Input({ source: new M.BlobSource(f.file), formats: M.ALL_FORMATS });
+  const a = await input.getPrimaryAudioTrack();
+  if (!a || !(await a.canDecode())) { input.dispose(); return null; }
+  const it = new M.AudioSampleSink(a).samples(start, end);
+  return {
+    rate: a.sampleRate, channels: a.numberOfChannels,
+    pending: null, // 先に読んで、まだ書いていない音
+    async next() {
+      for (;;) {
+        const r = await it.next();
+        if (r.done) return null;
+        let smp = r.value;
+        const sr = smp.sampleRate, a0 = Math.max(0, Math.round((start - smp.timestamp) * sr)), b0 = Math.min(smp.numberOfFrames, Math.round((end - smp.timestamp) * sr));
+        if (b0 <= a0) { smp.close(); continue; }
+        if (a0 > 0 || b0 < smp.numberOfFrames) { const cut = smp.trim(a0, b0); smp.close(); smp = cut; }
+        smp.setTimestamp(Math.max(0, smp.timestamp - start));
+        return smp;
+      }
+    },
+    close() { if (this.pending) { this.pending.close(); this.pending = null; } if (it.return) it.return().catch(() => {}); input.dispose(); },
+  };
+}
+// 16 ビットの音（Blob の並び）から WAV を作る
+function wavBlob(parts, rate, ch) {
+  const size = parts.reduce((a, p) => a + p.size, 0), h = new DataView(new ArrayBuffer(44));
+  const str = (o, s) => { for (let k = 0; k < 4; k++) h.setUint8(o + k, s.charCodeAt(k)); };
+  str(0, 'RIFF'); h.setUint32(4, 36 + size, true); str(8, 'WAVE'); str(12, 'fmt ');
+  h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, ch, true); h.setUint32(24, rate, true);
+  h.setUint32(28, rate * ch * 2, true); h.setUint16(32, ch * 2, true); h.setUint16(34, 16, true); str(36, 'data'); h.setUint32(40, size, true);
+  return new Blob([h.buffer, ...parts], { type: 'audio/wav' });
+}
+const canceledError = () => Object.assign(new Error('やめました'), { name: 'ConversionCanceledError' });
+// 1 コマずつ組み立てる。できたもの { blob, tmp } を返す
+//   出力の k コマ目（時刻 start + k × step）には、そのときに見えている元のコマを使う（1 秒のコマ数を一定にする）
+async function manualConvert(f, s, M, F, { vb, why, first, onProgress }) {
+  const i = f.info, d = outDims(f, s.vsize), W = d.w, H = d.h;
+  const [fn, fd] = outFps(f, s), step = fd / fn;
+  const start = f.trim && f.trim.start != null ? f.trim.start : i.t0 || 0;
+  const end = Math.min(i.dur, f.trim && f.trim.end != null ? f.trim.end : i.dur);
+  const total = Math.max(1, Math.round((end - start) / step));
+  // 透明にできない形式では、透明な所を選んだ色に（もともと透明でなければ黒。連番の余白など）
+  const bg = F.alpha ? null : i.video.alpha ? bgOf(s) : '#000000';
+  const rot = f.src === 'mb' ? 0 : ((i.video.rot || 0) + f.rot) % 360; // Mediabunny は読むときに回す
+  const canvas = new OffscreenCanvas(W, H), g = canvas.getContext('2d');
+  const name = sanitize(f.outStem) || 'video', tmpName = `${f.id}-${Date.now()}${F.ext}`;
+  let aud = null, tmp = null, out = null;
+  if (s.vaudio !== 'off' && i.audio) {
+    if (i.audio.canDecode) aud = await openAudio(M, f, start, end);
+    if (!aud && first) why.push(`音は入っていません（この端末では読めない形式：${codecName(i.audio.codec)}）`);
+  }
+  const frames = readFrames(f, M, start, end, W, H);
+  try {
+    if (F.png) {
+      tmp = await tempSink(tmpName);
+      const sink = tmp ? tmp.sink : new MemorySink(F.mime);
+      if (s.fmt === 'tmov') {
+        const w = new QtMov.Writer(sink, { width: W, height: H, fps: [fn, fd], audio: aud && { rate: aud.rate, channels: aud.channels } });
+        await w.start();
+        out = { png: true, frame: b => w.addFrame(b), pcm: p => w.addAudio(p), finish: () => w.finish() };
+      } else {
+        const zip = new ZipWriter(sink), pcm = [], digits = Math.max(4, String(total).length);
+        let n = 0;
+        out = { png: true, frame: b => zip.add(`${name}/${name}_${String(++n).padStart(digits, '0')}.png`, b), pcm: async p => { pcm.push(new Blob([p])); },
+          finish: async () => { if (pcm.length) await zip.add(`${name}/${name}.wav`, wavBlob(pcm, aud.rate, aud.channels)); return zip.finish(); } };
+      }
+    } else {
+      // Mediabunny で作る（MP4 など・透明つきの WebM）
+      const format = new M[F.out + 'OutputFormat']();
+      const vc = await M.getFirstEncodableVideoCodec(F.alpha ? [F.vcodec, 'vp8'] : [F.vcodec, ...format.getSupportedVideoCodecs()], { width: W, height: H });
+      if (!vc) throw new Error('この端末では、この形式の動画を作れません');
+      tmp = await tempTarget(M, tmpName);
+      const output = new M.Output({ format, target: tmp ? tmp.target : new M.BufferTarget() });
+      const vsrc = new M.CanvasSource(canvas, { codec: vc, bitrate: vb || new M.Quality(s.vq === 'keep' ? 'high' : s.vq), ...(vb ? { bitrateMode: 'constant' } : {}), alpha: F.alpha ? 'keep' : 'discard' });
+      output.addVideoTrack(vsrc, { frameRate: fn / fd });
+      let asrc = null;
+      if (aud) {
+        const ch = Math.min(2, aud.channels), sr = F.acodec === 'opus' ? 48000 : aud.rate;
+        const ac = await M.getFirstEncodableAudioCodec([F.acodec, ...format.getSupportedAudioCodecs()], { numberOfChannels: ch, sampleRate: sr });
+        if (ac) { asrc = new M.AudioSampleSource({ codec: ac, bitrate: vb ? LIMIT_AUDIO : new M.Quality('high'), transform: { numberOfChannels: ch, sampleRate: sr } }); output.addAudioTrack(asrc); }
+        else { aud.close(); aud = null; if (first) why.push('音は入っていません（この端末では作れない形式）'); }
+      }
+      await output.start();
+      out = { frame: k => vsrc.add(k * step, step), sample: smp => asrc.add(smp), cancel: () => output.cancel(),
+        finish: async () => { await output.finalize(); return tmp ? tmp.file() : new Blob([output.target.buffer], { type: F.mime }); } };
+    }
+    // 音：次のコマの時刻までの分を書く（動画と音を交互に並べる）
+    const pump = async until => {
+      while (aud) {
+        const smp = aud.pending || await aud.next();
+        aud.pending = null;
+        if (!smp) return;
+        if (smp.timestamp > until) { aud.pending = smp; return; }
+        try {
+          if (out.png) { const buf = new Int16Array(smp.numberOfFrames * smp.numberOfChannels); smp.copyTo(buf, { planeIndex: 0, format: 's16' }); await out.pcm(buf); }
+          else await out.sample(smp);
+        } finally { smp.close(); }
+      }
+    };
+    let k = 0, have = false, png = null;
+    const emit = async () => {
+      if (out.png) { if (!png) png = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer()); await out.frame(png); }
+      else await out.frame(k);
+      k++;
+      await pump(k * step);
+      if (state.cancel) throw canceledError();
+      onProgress(k / total);
+    };
+    for await (const fr of frames) {
+      try {
+        while (have && k < total && start + k * step < fr.t - step / 4) await emit();
+        if (k >= total) break;
+        compose(g, fr.img, W, H, rot, bg, f.src === 'seq');
+        png = null; have = true;
+      } finally { if (fr.close) fr.close(); }
+      if (state.cancel) throw canceledError();
+    }
+    if (!have) throw new Error('コマを読めませんでした');
+    while (k < total) await emit();
+    await pump(Infinity);
+    const blob = await out.finish(), res = { blob, tmp };
+    tmp = null;
+    return res;
+  } catch (e) {
+    if (out && out.cancel) try { await out.cancel(); } catch (e2) { /* もう止まっていてもよい */ }
+    throw e;
+  } finally {
+    if (aud) aud.close();
+    if (tmp) tmp.remove();
   }
 }
 function setProgress(done, total, label) {
@@ -840,7 +1336,7 @@ function refresh() {
   const total = state.files.reduce((a, f) => a + f.size, 0);
   $('#count').textContent = (n ? `${n} ファイル ・ 合計 ${fmtSize(total)}` : '') + (state.loading ? '　読み込み中…' : '');
   updatePanel();
-  for (const r of form.querySelectorAll('input')) r.disabled = state.busy || (r.name === 'vq' && r.value === 'keep' && form.elements.vsize.value !== 'orig');
+  for (const r of form.querySelectorAll('input')) r.disabled = state.busy || (r.name === 'vq' && r.value === 'keep' && keepDisabled());
 }
 
 loadSettings();

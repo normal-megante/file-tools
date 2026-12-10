@@ -62,7 +62,8 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
 | `js/stamp.js` | ハンコ・サインの部品（`Stamp.seal` 名字から印鑑、`Stamp.fromImage` 写真の白い紙を透明に、`Stamp.strokesToCanvas` / `trim` サイン、`Stamp.sealFonts` その端末で使える書体）と、作ったものをしまう `StampStore`（IndexedDB `file-tools-stamps`） |
 | `js/pdfview.js` | pdf.js を使う共通部品（`PdfView.open` / `close`、ページを canvas に描く `renderPage`、カードの見本 `thumb`、紙の名前 `paperName`、見えているカードだけ順に描く `ThumbQueue`）。ページのカードの見た目（`.card.page`、`.selbar`）は `common.css` |
 | `vendor/pdfjs/` | pdf.js 6.4.299（PDF の表示部品。中身は書き換えない。説明は中の README.md） |
-| `vendor/mediabunny/` | Mediabunny 1.62.1 と MP3・FLAC の部品（動画・音声の読み書き。中身は書き換えない。ライセンス文と説明は中の README.md） |
+| `js/qtmov.js` | MOV を自分で読み書きする（自作。PNG・アニメーション（qtrle）・非圧縮・JPEG の MOV を読む、PNG の MOV＋16 ビットの音を書く。`QtMov.open` / `decoder(v, blob).frame(i)` / `new QtMov.Writer(sink, …)`）。Node でもテストできる |
+| `vendor/mediabunny/` | Mediabunny 1.66.6 と MP3・FLAC・ProRes の部品（動画・音声の読み書き。中身は書き換えない。ライセンス文と説明は中の README.md） |
 | `js/qrcode.js` | QR コードの作成（自作。Node でもテストできる形）。規格の表（`QR.spec`）は読み取りでも使う |
 | `js/qrread.js` | QR コードの読み取り（自作。`QRRead.scan(imageData)` → `[{ text, corners, version, ecl, sa }]`。`js/qrcode.js` を先に読む。Node でもテストできる） |
 | `manifest.webmanifest` / `sw.js` / `icons/` | アプリ化（PWA）。`sw.js` は「ネット優先・つながらなければ保存分」。スマホの「共有」で届いたファイル（`share_target`）も `sw.js` が受け取り、画像だけなら QR コード読み取り、それ以外は「ファイルを見る」へ |
@@ -463,6 +464,14 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
     - sw CACHE v19。
     - 確認済み（偽のカメラ：写真 1500×2000 のまん中を切った 720×1280 の映像）：引き継いだ四隅が正解と小数 3 けたまで一致、写真の大きさの指定が 3024×4032 に、自動で撮る → 確認 → 次のページ（紙をどけて置き直すと撮る）→ 撮り直す（消えて同じページをもう一度）→ 見本タップで再確認 → 完了。はみ出しているときは撮らない（オレンジ）、手で撮ると写真全体から探す。仕上がりの確認は 360×694 でスクロールなしに収まり、拡大・スワイプも動く。1280×800 でも収まる。
     - 未確認：実機（Galaxy S26）での写り・速さ・`takePhoto` の写真と映像の写る範囲の関係（まん中を切り取ったもの、とみなしている）。白い机の上の白い紙（ユーザーの写真）は、ふちの明るさの差が小さく見つけにくい → 元の写真をもらって調べる。補正の仕上がりを Galaxy の標準スキャンと比べるのも、元の写真が必要。
+
+12. **動画の透明・形式を増やす**（2026-12-10、計画 ①。②PDF まとめ印刷 ③PDF ページを整える ④QR に画像・声 はこのあと）
+    - 作るもの：動画 MP4 / MOV / WebM / MKV、背景透過 MOV（PNG）/ PNG 連番（ZIP、音は WAV）/ WebM（VP9 の透明）、音声に AAC・Opus を追加。透明な所をうめる色（黒・白・緑・自由）。
+    - 入れられるもの：ProRes（部品を追加）・PNG / アニメーション / 非圧縮の MOV（`js/qtmov.js`）、動く GIF・APNG・WebP（ImageDecoder）、画像の連番（複数・フォルダ・ZIP。1 秒のコマ数は ✂ の窓で）。
+    - Mediabunny 1.66.6 に更新。sw CACHE v20。
+    - ハマりどころ：透明をうめるときと、フルレンジの印つき動画を VP9 以外で作り直すときは、Mediabunny の Conversion だと色が濃くなった → 1 コマずつ canvas に描いて作る（`manualConvert`）。
+    - 確認済み：DaVinci Resolve 21・AviUtl2 で PNG / qtrle / 非圧縮の MOV は透明のまま読めた。VP9 の WebM は Resolve でふちが崩れ、AviUtl2 は lsmash.ini の設定がないと背景が黒（画面の注意書きに書いた）。ブラウザで全部の入力 × 出力を作って読み直し、画素・透明・コマ数・長さ・回転・切り取り・音・やめる・スマホ幅を確かめた。
+    - 未確認：本物の ProRes 4444 のファイル（テスト用がない）、作った MOV を Resolve・AviUtl2 でもう一度、実機のスマホ。
 
 ## 公開
 

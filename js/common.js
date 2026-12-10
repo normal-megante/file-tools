@@ -139,6 +139,66 @@ async function makeZip(files) {
   end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
   return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
 }
+
+/* ---------- 大きなファイルを少しずつ作る ---------- */
+// ByteSink：write(u8) で後ろに足し、writeAt(位置, u8) で前に書いた所（頭の小さな部分）を書き直す。finish() → Blob
+// メモリ版：64KB 以上の塊はすぐ Blob にする（ブラウザが必要ならディスクに逃がすので、JS のメモリを圧迫しない）
+class MemorySink {
+  constructor(type = '') { this.type = type; this.parts = []; this.size = 0; this.patches = []; }
+  async write(u8) { this.parts.push({ at: this.size, data: u8.length >= 65536 ? new Blob([u8]) : u8 }); this.size += u8.length; }
+  async writeAt(pos, u8) { this.patches.push({ pos, u8 }); }
+  async finish() {
+    for (const { pos, u8 } of this.patches) {
+      const p = this.parts.find(x => x.at <= pos && pos < x.at + (x.data.length ?? x.data.size));
+      if (!p || p.data instanceof Blob) throw new Error('書き直す場所がありません');
+      p.data.set(u8, pos - p.at);
+    }
+    return new Blob(this.parts.map(x => x.data), { type: this.type });
+  }
+}
+// ZIP を少しずつ作る（圧縮しない。PNG などはもう圧縮されているので）。4GB・65535 個をこえたら ZIP64
+class ZipWriter {
+  constructor(sink = new MemorySink('application/zip')) { this.sink = sink; this.pos = 0; this.cd = []; this.enc = new TextEncoder(); }
+  async add(name, data) {
+    if (data instanceof Blob) data = new Uint8Array(await data.arrayBuffer());
+    const d = new Date(), nm = this.enc.encode(name), crc = crc32(data);
+    const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+    lh.setUint16(10, time, true); lh.setUint16(12, date, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, nm.length, true);
+    this.cd.push({ nm, crc, size: data.length, off: this.pos, time, date });
+    await this.sink.write(new Uint8Array(lh.buffer)); await this.sink.write(nm); await this.sink.write(data);
+    this.pos += 30 + nm.length + data.length;
+  }
+  async finish() {
+    const parts = [], cdStart = this.pos, count = this.cd.length;
+    for (const e of this.cd) {
+      const big = e.off >= 0xFFFFFFFF, ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, big ? 45 : 20, true); ch.setUint16(6, big ? 45 : 20, true); ch.setUint16(8, 0x0800, true);
+      ch.setUint16(12, e.time, true); ch.setUint16(14, e.date, true); ch.setUint32(16, e.crc, true);
+      ch.setUint32(20, e.size, true); ch.setUint32(24, e.size, true); ch.setUint16(28, e.nm.length, true);
+      ch.setUint16(30, big ? 12 : 0, true); ch.setUint32(42, big ? 0xFFFFFFFF : e.off, true);
+      parts.push(new Uint8Array(ch.buffer), e.nm);
+      if (big) { const x = new DataView(new ArrayBuffer(12)); x.setUint16(0, 1, true); x.setUint16(2, 8, true); x.setBigUint64(4, BigInt(e.off), true); parts.push(new Uint8Array(x.buffer)); }
+    }
+    let cdSize = 0; for (const p of parts) cdSize += p.length;
+    const cdEnd = cdStart + cdSize;
+    if (cdStart >= 0xFFFFFFFF || count >= 0xFFFF) { // ZIP64 の終わりの印
+      const z = new DataView(new ArrayBuffer(56 + 20));
+      z.setUint32(0, 0x06064b50, true); z.setBigUint64(4, 44n, true); z.setUint16(12, 45, true); z.setUint16(14, 45, true);
+      z.setBigUint64(24, BigInt(count), true); z.setBigUint64(32, BigInt(count), true); z.setBigUint64(40, BigInt(cdSize), true); z.setBigUint64(48, BigInt(cdStart), true);
+      z.setUint32(56, 0x07064b50, true); z.setBigUint64(64, BigInt(cdEnd), true); z.setUint32(72, 1, true);
+      parts.push(new Uint8Array(z.buffer));
+    }
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, Math.min(count, 0xFFFF), true); end.setUint16(10, Math.min(count, 0xFFFF), true);
+    end.setUint32(12, Math.min(cdSize, 0xFFFFFFFF), true); end.setUint32(16, Math.min(cdStart, 0xFFFFFFFF), true);
+    parts.push(new Uint8Array(end.buffer));
+    for (const p of parts) await this.sink.write(p);
+    return this.sink.finish();
+  }
+}
 // 同じ名前が重なったら「名前 (2).拡張子」にする
 function uniqueNamer() {
   const used = new Set();
