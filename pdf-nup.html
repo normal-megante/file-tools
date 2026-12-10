@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF のまとめ印刷｜ファイルツール箱</title>
+<meta name="theme-color" content="#2f6fed">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/common.css">
+<style>
+.files{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px}
+.frow{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--fc);border-radius:10px;padding:8px 6px 8px 12px;box-shadow:var(--shadow)}
+.frow .ficon{color:var(--fc);flex:none;display:grid;place-items:center;width:28px}
+.frow .fmain{flex:1 1 auto;min-width:0}
+.frow .name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frow .sub{font-size:12.5px;color:var(--muted)}
+.frow .btns{display:flex;flex:none}
+.files.busy .icon{pointer-events:none;opacity:.4}
+.secttl{display:flex;align-items:baseline;gap:8px;margin:18px 0 4px}
+.secttl b{font-size:15px}
+.sheets{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:6px}
+@media (max-width:420px){.sheets{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:var(--shadow);cursor:zoom-in;display:flex;flex-direction:column;gap:6px;min-width:0}
+.sheet .sc{aspect-ratio:1/1;display:grid;place-items:center;background:var(--thumb-bg);border-radius:8px;overflow:hidden;position:relative}
+.sheet canvas{max-width:92%;max-height:92%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sheet .spin{position:absolute;width:22px;height:22px}
+.sheet.done .spin{display:none}
+.sheet .lb{font-size:12.5px;font-weight:600;text-align:center}
+.sheet .lb small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
+.seg.order label{padding:5px 2px 3px;font-size:11px;line-height:1.25}
+.seg.order svg{display:block;margin:0 auto 2px}
+.seg.order label:has(input:checked) svg rect{stroke:currentColor}
+.chk{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:13px;cursor:pointer}
+.chk input{margin-top:4px;accent-color:var(--accent)}
+.chk small{display:block;color:var(--muted);font-size:12px}
+.summary{margin-top:14px;padding:9px 11px;border-radius:10px;background:var(--accent-soft);font-size:13px;font-weight:600}
+.summary:empty{display:none}
+.summary small{display:block;font-weight:400;color:var(--muted);margin-top:2px}
+.howto{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--warn-soft);font-size:12.5px;line-height:1.55}
+.howto b{color:var(--warn)}
+.pv-stage{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;padding:14px;background:var(--thumb-bg);overflow:hidden;position:relative}
+.pv-stage canvas{display:block;max-width:100%;max-height:min(72vh,800px);background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.pv-busy{position:absolute;inset:0;display:grid;place-items:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="layout">
+    <section>
+      <header>
+        <a class="back" href="./">← ツール箱にもどる</a>
+        <h1>PDF のまとめ印刷</h1>
+        <p>何ページかを 1 枚の紙にまとめたり（2 in 1・4 in 1 など）、折ると本になる順（小冊子）に並べたりした PDF を作ります。紙の節約に。処理はこの端末の中だけで行われます。</p>
+      </header>
+
+      <div id="drop" class="drop" tabindex="0" role="button" aria-label="PDFを追加">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <div class="big" id="dropTitle"></div>
+        <div class="muted"><span class="pc-only">またはクリックして選択（</span>いくつでも。画像（JPEG・PNG など）も 1 ページとして入れられます<span class="pc-only">）</span></div>
+        <input type="file" id="file" accept="application/pdf,.pdf,image/*" multiple hidden>
+      </div>
+
+      <div class="listbar" id="listbar" hidden>
+        <span id="count"></span>
+        <span class="spacer"></span>
+        <button type="button" class="btn danger" id="clear">すべて削除</button>
+      </div>
+      <div id="files" class="files"></div>
+
+      <div id="sheetsBox" hidden>
+        <div class="secttl"><b>できあがりの見本</b><span class="small muted" id="sheetsNote"></span></div>
+        <div id="sheets" class="sheets"></div>
+      </div>
+
+      <div class="tips">
+        <b>メモ</b>
+        <ul>
+          <li>ページの中身（文字・図・画像）はそのまま縮めて並べるので、画質は落ちず、文字も選べるままです。小さくなる分、字は小さくなります（4 in 1 で、元の約半分の大きさ）。</li>
+          <li>いくつかのファイルを入れると、上から順に続けて並べます（▲▼で順番を変えられます）。</li>
+          <li>リンク・しおり（目次）・フォームの入力機能は入りません。フォームに入力した文字など、印刷される見た目は入ります。</li>
+          <li>印刷するときは、プリンターの紙の大きさを、ここで選んだ紙に合わせてください。</li>
+        </ul>
+      </div>
+    </section>
+
+    <aside>
+      <form id="settings" class="panel" onsubmit="return false">
+       <div class="panel-body">
+        <h2>まとめ方</h2>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="mode" value="nup" checked><span><span class="t">1 枚に何ページか（2 in 1 など）</span><span class="d">2・4・6・8・9・16 ページを 1 枚の紙に。紙の節約に</span></span></label>
+          <label class="opt"><input type="radio" name="mode" value="book"><span><span class="t">小冊子（2 つ折りの本）</span><span class="d">両面に印刷して、重ねて半分に折ると本になる順に並べます</span></span></label>
+        </div>
+
+        <div id="nupBox">
+          <h2>1 枚に入れるページ数</h2>
+          <div class="seg">
+            <label><input type="radio" name="n" value="2" checked>2</label>
+            <label><input type="radio" name="n" value="4">4</label>
+            <label><input type="radio" name="n" value="6">6</label>
+            <label><input type="radio" name="n" value="8">8</label>
+            <label><input type="radio" name="n" value="9">9</label>
+            <label><input type="radio" name="n" value="16">16</label>
+          </div>
+          <h2>並べる順</h2>
+          <div class="seg order">
+            <label data-o="lr"><input type="radio" name="order" value="lr" checked>左上から右へ</label>
+            <label data-o="tb"><input type="radio" name="order" value="tb">左上から下へ</label>
+            <label data-o="rl"><input type="radio" name="order" value="rl">右上から左へ</label>
+            <label data-o="rtb"><input type="radio" name="order" value="rtb">右上から下へ</label>
+          </div>
+          <p class="note" id="orderNote"></p>
+        </div>
+
+        <div id="bookBox" hidden>
+          <h2>とじ方</h2>
+          <div class="seg">
+            <label><input type="radio" name="bind" value="left" checked>左とじ（横書き）</label>
+            <label><input type="radio" name="bind" value="right">右とじ（縦書き）</label>
+          </div>
+          <p class="note">横書きの資料は左とじ、縦書きの本やまんがは右とじ。</p>
+          <div class="howto"><b>印刷のしかた：</b>両面印刷で<b>「短辺とじ」</b>（短い辺で裏返す）を選びます。印刷したら、重ねたまま真ん中で半分に折り、折り目をホチキスでとめます。紙が 10 枚をこえると折りにくくなります（そのときは「ページ整理」で PDF を分けて、何冊かに）。</div>
+        </div>
+
+        <h2>紙の大きさ</h2>
+        <div class="seg">
+          <label><input type="radio" name="paper" value="a4" checked>A4</label>
+          <label><input type="radio" name="paper" value="a3">A3</label>
+          <label><input type="radio" name="paper" value="b5">B5</label>
+          <label><input type="radio" name="paper" value="b4">B4</label>
+          <label><input type="radio" name="paper" value="letter">レター</label>
+        </div>
+        <p class="note" id="paperNote"></p>
+        <div id="orientBox">
+          <h2>紙の向き</h2>
+          <div class="seg">
+            <label><input type="radio" name="orient" value="auto" checked>自動</label>
+            <label><input type="radio" name="orient" value="portrait">縦</label>
+            <label><input type="radio" name="orient" value="landscape">横</label>
+          </div>
+          <p class="note">「自動」は、ページがいちばん大きく入る向き。</p>
+        </div>
+
+        <h2>余白</h2>
+        <div class="seg">
+          <label><input type="radio" name="margin" value="none">なし</label>
+          <label><input type="radio" name="margin" value="small" checked>少し</label>
+          <label><input type="radio" name="margin" value="normal">ふつう</label>
+        </div>
+        <p class="note">紙のふちと、ページの間のすき間です。「なし」だと、プリンターによっては紙のふちの所が少し切れます。</p>
+
+        <label class="chk"><input type="checkbox" name="trim"><span>元のページの余白を詰めて、大きく<small>ページのまわりの白い所を切って、字を大きくします。全部のページを調べて、いちばん広く字がある所に合わせます（ページごとには変えません）。ふちに影のあるスキャンなどでは、ほとんど詰まりません</small></span></label>
+        <label class="chk"><input type="checkbox" name="lines"><span>ページのまわりに線を引く<small>ページの境目が分かりやすくなります（切り分けるときの目印にも）</small></span></label>
+
+        <h2>ファイル名</h2>
+        <div class="fn"><input type="text" id="fname" autocomplete="off" spellcheck="false"><span>.pdf</span></div>
+        <div class="summary" id="summary"></div>
+       </div>
+       <div class="panel-foot">
+        <button type="button" id="make" class="primary" disabled>PDF を作って保存</button>
+        <div id="progress" class="progress" hidden><div class="bar"><i id="pbar"></i></div><div id="ptext" class="ptext"></div></div>
+        <div id="result" class="result" hidden></div>
+       </div>
+      </form>
+    </aside>
+  </div>
+</div>
+
+<!-- 大きく見る -->
+<div class="modal" id="preview" hidden role="dialog" aria-modal="true" aria-labelledby="pvTitle">
+  <div class="modal-box">
+    <div class="modal-head"><b id="pvTitle">見本</b><span class="spacer"></span><span class="small muted" id="pvSub"></span></div>
+    <div class="pv-stage">
+      <canvas id="pvCanvas" width="1" height="1"></canvas>
+      <div class="pv-busy" id="pvBusy" hidden><div class="spin"></div></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" data-pv="prev">‹ 前</button>
+      <button type="button" class="btn" data-pv="next">次 ›</button>
+      <span class="spacer"></span>
+      <button type="button" class="primary" data-pv="close">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/common.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/pdfdoc.js"></script>
+<script src="js/pdfview.js"></script>
+<script>
+'use strict';
+// =========================================================
+// PDF のまとめ印刷（N in 1・小冊子）
+//   ・並べ方（どのページを紙のどこに置くか）は plan() で決め、見本も保存も同じものを使う
+//   ・保存は js/pdfdoc.js の composePages（元のページをそのまま縮めて置く。画質は落ちない）
+//   ・見本の絵は pdf.js（js/pdfview.js）
+// =========================================================
+const form = $('#settings'), list = $('#files'), sheetsEl = $('#sheets');
+const state = { files: [], seq: 0, loading: 0, busy: false, outputs: [], outName: '', fnameTouched: false, plan: null, gen: 0, cards: [], trimming: false };
+const COLORS = ['#2f6fed', '#e5534b', '#2f9e6e', '#d98a1c', '#7c5cdb', '#1f9bb4', '#c4458e', '#7a8a2a'];
+const TOUCH = matchMedia('(pointer:coarse)').matches;
+const MM = 72 / 25.4;
+const PAPERS = { a4: ['A4', 210, 297, 'A5'], a3: ['A3', 297, 420, 'A4'], b5: ['B5', 182, 257, 'B6'], b4: ['B4', 257, 364, 'B5'], letter: ['レター', 215.9, 279.4, 'レターの半分'] };
+const MARGINS = { none: { edge: 0, gap: 0 }, small: { edge: 5, gap: 3 }, normal: { edge: 10, gap: 6 } };
+const GRIDS = { 2: [[1, 2], [2, 1]], 4: [[2, 2]], 6: [[2, 3], [3, 2]], 8: [[2, 4], [4, 2]], 9: [[3, 3]], 16: [[4, 4]] };
+const ORDER_NOTE = {
+  lr: '1 枚の中で、左上から右へ、次の段へ（横書きの資料に）。',
+  tb: '1 枚の中で、左上から下へ、次の列へ。',
+  rl: '1 枚の中で、右上から左へ、次の段へ（縦書きの資料に。2 in 1 なら 1 ページ目が右）。',
+  rtb: '1 枚の中で、右上から下へ、左の列へ（縦書きの資料に）。',
+};
+const PDF_ICON = SVG('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>', 24);
+const UP_ICON = SVG('<path d="m18 15-6-6-6 6"/>'), DOWN_ICON = SVG('<path d="m6 9 6 6 6-6"/>');
+
+// 並べる順のボタンの小さな図（2×2 に 1〜4）
+function cellOf(order, k, cols, rows) {
+  if (order === 'tb') return [Math.floor(k / rows), k % rows];
+  if (order === 'rl') return [cols - 1 - (k % cols), Math.floor(k / cols)];
+  if (order === 'rtb') return [cols - 1 - Math.floor(k / rows), k % rows];
+  return [k % cols, Math.floor(k / cols)];
+}
+for (const lb of document.querySelectorAll('.seg.order label')) {
+  let s = '<svg width="30" height="24" viewBox="0 0 30 24" aria-hidden="true">';
+  for (let k = 0; k < 4; k++) {
+    const [c, r] = cellOf(lb.dataset.o, k, 2, 2), x = 1 + c * 14.5, y = 1 + r * 11.5;
+    s += `<rect x="${x}" y="${y}" width="13.5" height="10.5" rx="1.5" fill="none" stroke="currentColor" stroke-opacity=".45"/><text x="${x + 6.75}" y="${y + 8.2}" font-size="8" text-anchor="middle" fill="currentColor">${k + 1}</text>`;
+  }
+  lb.insertAdjacentHTML('afterbegin', s + '</svg>');
+}
+
+/* ---------- ファイルを入れる ---------- */
+const isPdfFile = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+function errMessage(name, e) {
+  const code = e && e.code;
+  if (code === 'password') return `「${name}」はパスワードが入らなかったため開けませんでした`;
+  if (code === 'unsupported') return `「${name}」は対応していない保護がかかっています`;
+  if (code === 'notpdf') return `「${name}」は PDF として読めませんでした`;
+  return `「${name}」を読み込めませんでした`;
+}
+// パスワードつきなら聞く（やめたら password のエラー）
+async function openPdf(name, bytes) {
+  try { return { doc: await PdfDoc.open(bytes), password: '' }; }
+  catch (e) { if (!e || e.code !== 'password') throw e; }
+  for (let again = false; ; again = true) {
+    const pw = prompt(again ? `パスワードが違います。「${name}」のパスワードをもう一度入れてください` : `「${name}」はパスワードつきです。パスワードを入れてください`);
+    if (pw == null) throw new PdfDoc.PdfError('password');
+    try { return { doc: await PdfDoc.open(bytes, { password: pw }), password: pw }; }
+    catch (e) { if (!e || e.code !== 'password') throw e; }
+  }
+}
+// 画像は 1 ページの PDF にしてから入れる（JPEG はそのまま入れるので画質は落ちない）
+async function imageToPdf(f) {
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  let img = null;
+  if (bytes[0] === 0xFF && bytes[1] === 0xD8) {
+    const jp = analyzeJpeg(bytes);
+    if (jp && jp.ok) img = { w: jp.w, h: jp.h, comps: jp.comps, filter: 'DCTDecode', data: jp.data, icc: jp.icc, orient: jp.orient };
+  }
+  if (!img) {
+    const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' });
+    const c = newCanvas(bmp.width, bmp.height), x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0); bmp.close();
+    const cands = [jpegFromCanvas(c, 0.92)];
+    if (HAS_DEFLATE) cands.push(await flateFromCanvas(c, false));
+    img = cands.reduce((a, b) => (b.data.length < a.data.length ? b : a));
+    c.width = c.height = 0;
+  }
+  const blob = await buildPdf([{ rot: 0 }], { paper: 'fit', margin: 0, orient: 'auto' }, stem(f.name), { encode: async () => img });
+  return new Uint8Array(await blob.arrayBuffer());
+}
+async function addFiles(input) {
+  const all = [...input];
+  const use = all.filter(f => isPdfFile(f) || isImageFile(f)).sort((a, b) => collator.compare(a._path || a.name, b._path || b.name));
+  if (all.length > use.length) toast(`PDF・画像ではないファイルを ${all.length - use.length} 件スキップしました`);
+  if (!use.length) return;
+  state.loading++; refresh();
+  const errors = [];
+  for (const f of use) {
+    try {
+      const pdf = isPdfFile(f), bytes = pdf ? new Uint8Array(await f.arrayBuffer()) : await imageToPdf(f);
+      const { doc, password } = pdf ? await openPdf(f.name, bytes) : { doc: await PdfDoc.open(bytes), password: '' };
+      const geoms = [];
+      for (let i = 0; i < doc.numPages; i++) geoms.push(await PdfDoc.pageGeom(doc, i));
+      addRow({ id: ++state.seq, name: f.name, bytes, size: f.size, doc, password, pages: doc.numPages, geoms, image: !pdf,
+        color: COLORS[state.seq % COLORS.length], viewer: null, thumbs: new Map(), trims: null });
+      await wait(0);
+    } catch (e) {
+      console.warn(f.name, e);
+      errors.push(errMessage(f.name, e));
+    }
+  }
+  state.loading--;
+  changed();
+  if (errors.length) toast(errors.length > 1 ? `${errors[0]}（ほか ${errors.length - 1} 件も読み込めませんでした）` : errors[0]);
+}
+setupFileInput({ drop: $('#drop'), input: $('#file'), onFiles: addFiles, isBusy: () => state.busy });
+const viewerDoc = f => (f.viewer ||= PdfView.open(f.bytes, { onPassword: () => f.password || null }));
+function dropFile(f) {
+  if (f.viewer) f.viewer.then(PdfView.close, () => {});
+  f.viewer = null; f.thumbs.clear();
+}
+
+/* ---------- ファイルの一覧 ---------- */
+function addRow(f) {
+  const el = document.createElement('div');
+  el.className = 'frow'; el.style.setProperty('--fc', f.color);
+  el.innerHTML = `<span class="ficon">${PDF_ICON}</span><div class="fmain"><div class="name"></div><div class="sub"></div></div>
+    <div class="btns"><button type="button" class="icon" data-a="up" title="上へ（先に並べる）" aria-label="上へ">${UP_ICON}</button><button type="button" class="icon" data-a="down" title="下へ（後に並べる）" aria-label="下へ">${DOWN_ICON}</button><button type="button" class="icon del" data-a="del" title="${ACTION_LABEL.del}" aria-label="${ACTION_LABEL.del}">${ICON.del}</button></div>`;
+  el.querySelector('.name').textContent = f.name; el.querySelector('.name').title = f.name;
+  el.querySelector('.sub').textContent = f.image ? `画像（1 ページ） ・ ${fmtSize(f.size)}` : `${f.pages} ページ ・ ${fmtSize(f.size)}`;
+  el.querySelector('.btns').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || state.busy) return;
+    const i = state.files.indexOf(f);
+    if (b.dataset.a === 'del') { el.remove(); state.files.splice(i, 1); dropFile(f); }
+    else {
+      const j = b.dataset.a === 'up' ? i - 1 : i + 1;
+      if (j < 0 || j >= state.files.length) return;
+      [state.files[i], state.files[j]] = [state.files[j], state.files[i]];
+      for (const x of state.files) list.appendChild(x.el);
+    }
+    changed();
+  });
+  f.el = el; state.files.push(f); list.appendChild(el);
+}
+$('#clear').addEventListener('click', () => {
+  if (state.busy) return;
+  for (const f of state.files) dropFile(f);
+  list.textContent = ''; state.files = []; state.fnameTouched = false;
+  changed();
+});
+
+/* ---------- 並べ方を決める ---------- */
+const settings = () => {
+  const e = form.elements;
+  return { mode: e.mode.value, n: +e.n.value, order: e.order.value, paper: e.paper.value, orient: e.orient.value, margin: e.margin.value, trim: e.trim.checked, lines: e.lines.checked, bind: e.bind.value };
+};
+const pageList = () => state.files.flatMap(f => Array.from({ length: f.pages }, (_, i) => ({ f, i })));
+// 余白を詰めるときの、切り落とす割合 [左, 上, 右, 下]（全部のページで、字のある所がいちばん広いものに合わせる）
+function unionCrop(pages) {
+  let c = null;
+  for (const p of pages) {
+    const t = p.f.trims && p.f.trims[p.i];
+    if (t === undefined || !p.f.trims) return null; // まだ調べていない
+    if (!t) continue; // 白紙
+    c = c ? c.map((v, k) => Math.min(v, t[k])) : t.slice();
+  }
+  if (!c) return null;
+  const PAD = 0.015; // 字のすぐそばで切らない
+  c = c.map(v => Math.max(0, v - PAD));
+  return c[0] + c[2] > 0.9 || c[1] + c[3] > 0.9 ? null : c;
+}
+function fitIn(w, h, cell) {
+  const s = Math.min(cell.w / w, cell.h / h), pw = w * s, ph = h * s;
+  return { x: cell.x + (cell.w - pw) / 2, y: cell.y + (cell.h - ph) / 2, w: pw, h: ph };
+}
+function plan() {
+  const s = settings(), pages = pageList();
+  if (!pages.length) return null;
+  const crop = (s.trim && unionCrop(pages)) || [0, 0, 0, 0];
+  const dims = p => { const g = p.f.geoms[p.i]; return [g.width * (1 - crop[0] - crop[2]), g.height * (1 - crop[1] - crop[3])]; };
+  // いちばん多い形のページに合わせて、紙の向きと並べ方を決める
+  const count = new Map();
+  for (const p of pages) { const d = dims(p), k = Math.round(d[0]) + 'x' + Math.round(d[1]); count.set(k, (count.get(k) || { n: 0, d })); count.get(k).n++; }
+  const rep = [...count.values()].sort((a, b) => b.n - a.n)[0].d;
+  const P = PAPERS[s.paper], short = P[1] * MM, long = P[2] * MM, m = MARGINS[s.margin], edge = m.edge * MM, gap = m.gap * MM;
+  const place = (sheet, refs, cells) => {
+    sheet.items = []; sheet.blanks = [];
+    refs.forEach((p, k) => {
+      if (!p) { if (cells[k]) sheet.blanks.push(cells[k]); return; }
+      const [w, h] = dims(p);
+      sheet.items.push({ p, place: fitIn(w, h, cells[k]), crop });
+    });
+    return sheet;
+  };
+  if (s.mode === 'book') {
+    // 横向きの紙の左右に 1 ページずつ。4 ページで紙 1 枚（表と裏）
+    const SW = long, SH = short, cw = (SW - 2 * edge - gap) / 2, ch = SH - 2 * edge;
+    const cells = [{ x: edge, y: edge, w: cw, h: ch }, { x: edge + cw + gap, y: edge, w: cw, h: ch }];
+    const n = Math.ceil(pages.length / 4) * 4, seq = [...pages, ...Array(n - pages.length).fill(null)], sheets = [];
+    for (let k = 0; k < n / 4; k++) {
+      // 1 から数えたページ番号（左, 右）。左とじなら、表は「最後のほう・最初のほう」
+      let front = [n - 2 * k, 2 * k + 1], back = [2 * k + 2, n - 2 * k - 1];
+      if (s.bind === 'right') { front.reverse(); back.reverse(); }
+      sheets.push(place({ size: [SW, SH], label: `${k + 1} 枚目・表`, nums: front }, front.map(no => seq[no - 1]), cells));
+      sheets.push(place({ size: [SW, SH], label: `${k + 1} 枚目・裏`, nums: back }, back.map(no => seq[no - 1]), cells));
+    }
+    return { mode: 'book', s, sheets, pages: pages.length, blanks: n - pages.length, size: [SW, SH], crop, scale: Math.min(cw / rep[0], ch / rep[1]) };
+  }
+  let best = null;
+  for (const orient of s.orient === 'auto' ? ['portrait', 'landscape'] : [s.orient]) {
+    const SW = orient === 'portrait' ? short : long, SH = orient === 'portrait' ? long : short;
+    for (const [cols, rows] of GRIDS[s.n]) {
+      const cw = (SW - 2 * edge - (cols - 1) * gap) / cols, ch = (SH - 2 * edge - (rows - 1) * gap) / rows;
+      if (cw <= 0 || ch <= 0) continue;
+      const sc = Math.min(cw / rep[0], ch / rep[1]);
+      if (!best || sc > best.sc * 1.001) best = { SW, SH, cols, rows, cw, ch, sc, orient };
+    }
+  }
+  const { SW, SH, cols, rows, cw, ch } = best, cells = [];
+  for (let k = 0; k < s.n; k++) {
+    const [c, r] = cellOf(s.order, k, cols, rows);
+    cells.push({ x: edge + c * (cw + gap), y: SH - edge - (r + 1) * ch - r * gap, w: cw, h: ch });
+  }
+  const sheets = [];
+  for (let a = 0; a < pages.length; a += s.n) {
+    const refs = pages.slice(a, a + s.n), b = a + refs.length;
+    sheets.push(place({ size: [SW, SH], label: `${sheets.length + 1} 枚目`, sub: refs.length > 1 ? `${a + 1}〜${b} ページ` : `${a + 1} ページ` }, refs, cells));
+  }
+  return { mode: 'nup', s, sheets, pages: pages.length, size: [SW, SH], orient: best.orient, crop, scale: best.sc };
+}
+// 線を引く命令（保存用）
+function sheetOps(plan, sh) {
+  if (!plan.s.lines) return '';
+  let o = '0.35 w 0.55 G\n';
+  for (const it of sh.items) o += `${[it.place.x, it.place.y, it.place.w, it.place.h].map(v => +v.toFixed(2)).join(' ')} re S\n`;
+  return o;
+}
+
+/* ---------- 余白を調べる（「余白を詰めて大きく」のとき） ---------- */
+async function measureTrim(f, i) {
+  const r = await PdfView.renderPage(await viewerDoc(f), i, { maxSide: 260, intent: 'print' });
+  const c = r.canvas, w = c.width, h = c.height, d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0, o = y * w * 4; x < w; x++, o += 4) {
+    if (Math.min(d[o], d[o + 1], d[o + 2]) < 225) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  c.width = c.height = 0;
+  return x1 < 0 ? null : [x0 / w, y0 / h, 1 - (x1 + 1) / w, 1 - (y1 + 1) / h];
+}
+async function ensureTrims() {
+  if (state.trimming || !form.elements.trim.checked) return;
+  const todo = state.files.filter(f => !f.trims);
+  if (!todo.length) return;
+  state.trimming = true; refresh();
+  try {
+    const total = todo.reduce((s, f) => s + f.pages, 0);
+    let done = 0;
+    for (const f of todo) {
+      const t = [];
+      for (let i = 0; i < f.pages; i++) {
+        try { t.push(await measureTrim(f, i)); } catch (e) { console.warn('余白を調べられません', e); t.push([0, 0, 0, 0]); }
+        done++;
+        $('#count').textContent = `余白を調べています（${done} / ${total}）…`;
+      }
+      if (state.files.includes(f)) f.trims = t;
+    }
+  } finally { state.trimming = false; }
+  changed();
+}
+
+/* ---------- 見本 ---------- */
+const loadImage = url => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+function thumbImage(f, i) {
+  let pr = f.thumbs.get(i);
+  if (!pr) {
+    pr = (async () => loadImage((await PdfView.thumb(await viewerDoc(f), i, 0, { intent: 'print' })).url))();
+    f.thumbs.set(i, pr);
+    pr.catch(() => f.thumbs.delete(i));
+  }
+  return pr;
+}
+// 紙 1 枚を canvas に描く。getImage(p, 置く大きさ px) → 画像
+async function drawSheet(canvas, plan, sh, maxPx, getImage) {
+  const [SW, SH] = sh.size, k = maxPx / Math.max(SW, SH);
+  const c = newCanvas(Math.max(1, Math.round(SW * k)), Math.max(1, Math.round(SH * k))), g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  for (const it of sh.items) {
+    const dx = it.place.x * k, dy = (SH - it.place.y - it.place.h) * k, dw = it.place.w * k, dh = it.place.h * k;
+    try {
+      const img = await getImage(it.p, Math.max(dw, dh)), W = img.width, H = img.height, [l, t, r, b] = it.crop;
+      g.drawImage(img, l * W, t * H, (1 - l - r) * W, (1 - t - b) * H, dx, dy, dw, dh);
+      if (img.close) img.close();
+      else if (img.getContext) img.width = img.height = 0; // 大きく見る用に描いた canvas は使い捨て
+    } catch (e) {
+      console.warn('見本を描けません', e);
+      g.fillStyle = '#eee'; g.fillRect(dx, dy, dw, dh);
+    }
+  }
+  if (plan.s.lines) {
+    g.strokeStyle = '#8c8c8c'; g.lineWidth = Math.max(1, 0.35 * k);
+    for (const it of sh.items) g.strokeRect(it.place.x * k, (SH - it.place.y - it.place.h) * k, it.place.w * k, it.place.h * k);
+  }
+  // 小冊子の白紙のページ（見本だけ）
+  for (const b of sh.blanks || []) {
+    g.fillStyle = '#9a9a9a'; g.font = `${Math.max(10, Math.min(b.w, b.h) * k * 0.08)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('（白紙）', (b.x + b.w / 2) * k, (SH - b.y - b.h / 2) * k);
+  }
+  canvas.width = c.width; canvas.height = c.height;
+  canvas.getContext('2d').drawImage(c, 0, 0);
+  c.width = c.height = 0;
+}
+const cardQueue = new PdfView.ThumbQueue({ draw: drawCard, stale: cd => cd.drawn !== state.gen });
+async function drawCard(cd) {
+  const gen = state.gen;
+  await drawSheet(cd.canvas, state.plan, cd.sh, Math.round(200 * Math.min(2, window.devicePixelRatio || 1)), p => thumbImage(p.f, p.i));
+  if (gen !== state.gen) return;
+  cd.drawn = gen; cd.el.classList.add('done');
+}
+function renderSheets() {
+  for (const cd of state.cards) cardQueue.unobserve(cd.el);
+  state.cards = []; sheetsEl.textContent = '';
+  const pl = state.plan;
+  $('#sheetsBox').hidden = !pl;
+  if (!pl) return;
+  pl.sheets.forEach((sh, k) => {
+    const el = document.createElement('div');
+    el.className = 'sheet'; el.title = '大きく見る';
+    el.innerHTML = '<div class="sc"><canvas width="1" height="1"></canvas><div class="spin"></div></div><div class="lb"></div>';
+    const lb = el.querySelector('.lb');
+    lb.textContent = sh.label;
+    const sub = document.createElement('small');
+    sub.textContent = pl.mode === 'book' ? `左 ${pageWord(pl, sh.nums[0])} ・ 右 ${pageWord(pl, sh.nums[1])}` : sh.sub;
+    lb.appendChild(sub);
+    const cd = { el, sh, canvas: el.querySelector('canvas'), drawn: -1, visible: false, k };
+    el.addEventListener('click', () => openPreview(k));
+    state.cards.push(cd); sheetsEl.appendChild(el); cardQueue.observe(el, cd);
+  });
+  $('#sheetsNote').textContent = `紙 ${pl.mode === 'book' ? `${pl.sheets.length / 2} 枚（両面）` : `${pl.sheets.length} 枚`} ・ タップで大きく`;
+}
+const pageWord = (pl, no) => (no > pl.pages ? '白紙' : `${no} ページ`);
+
+// 大きく見る
+const pv = { k: 0, gen: 0 };
+function openPreview(k) { pv.k = k; $('#preview').hidden = false; drawPreview(); }
+function closePreview() { $('#preview').hidden = true; pv.gen++; }
+async function drawPreview() {
+  const pl = state.plan, sh = pl && pl.sheets[pv.k];
+  if (!sh) return closePreview();
+  const gen = ++pv.gen;
+  $('#pvTitle').textContent = sh.label;
+  $('#pvSub').textContent = `${pv.k + 1} / ${pl.sheets.length}`;
+  $('#pvBusy').hidden = false;
+  const stage = document.querySelector('.pv-stage'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const maxPx = Math.min(2400, Math.round(Math.max(stage.clientWidth, Math.min(innerHeight * 0.72, 800)) * dpr));
+  try {
+    await drawSheet($('#pvCanvas'), pl, sh, maxPx, async (p, px) => {
+      if (gen !== pv.gen) throw new Error('stale');
+      const g = p.f.geoms[p.i], side = Math.max(g.width, g.height) / Math.max(g.width * (1 - pl.crop[0] - pl.crop[2]), g.height * (1 - pl.crop[1] - pl.crop[3]));
+      return (await PdfView.renderPage(await viewerDoc(p.f), p.i, { maxSide: Math.min(3000, Math.ceil(px * side)), intent: 'print' })).canvas;
+    });
+  } catch (e) { if (gen === pv.gen) console.warn(e); }
+  if (gen === pv.gen) $('#pvBusy').hidden = true;
+}
+document.querySelector('#preview .modal-foot').addEventListener('click', e => {
+  const a = e.target.closest('[data-pv]'); if (!a) return;
+  if (a.dataset.pv === 'close') return closePreview();
+  const n = state.plan ? state.plan.sheets.length : 0, k = pv.k + (a.dataset.pv === 'next' ? 1 : -1);
+  if (k >= 0 && k < n) { pv.k = k; drawPreview(); }
+});
+$('#preview').addEventListener('click', e => { if (e.target.id === 'preview') closePreview(); });
+document.addEventListener('keydown', e => {
+  if ($('#preview').hidden) return;
+  if (e.key === 'Escape') closePreview();
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') document.querySelector(`[data-pv="${e.key === 'ArrowRight' ? 'next' : 'prev'}"]`).click();
+});
+
+/* ---------- 画面の表示を整える ---------- */
+function changed() {
+  $('#result').hidden = true;
+  state.plan = plan(); state.gen++;
+  renderSheets(); refresh();
+  ensureTrims();
+}
+function refresh() {
+  const n = state.files.length;
+  list.classList.toggle('busy', state.busy);
+  $('#listbar').hidden = !n;
+  $('#drop').classList.toggle('compact', n > 0);
+  $('#dropTitle').textContent = n ? (TOUCH ? 'タップして PDF を追加' : 'PDF を追加（ドラッグ＆ドロップ / クリック）')
+    : (TOUCH ? 'タップして PDF を選ぶ' : 'ここに PDF をドラッグ＆ドロップ');
+  if (!state.trimming) {
+    const pages = state.files.reduce((s, f) => s + f.pages, 0);
+    $('#count').textContent = (n ? `${n} ファイル ・ ${pages} ページ` : '') + (state.loading ? '　読み込み中…' : '');
+  }
+  updatePanel();
+}
+const today = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`; };
+function defaultName() {
+  const n = state.files.length, s = settings();
+  if (!n) return '';
+  const base = n === 1 ? stem(state.files[0].name) : `まとめ印刷_${today()}`;
+  return `${base}_${s.mode === 'book' ? '小冊子' : `${s.n}in1`}`;
+}
+function updatePanel() {
+  const s = settings(), pl = state.plan, P = PAPERS[s.paper];
+  $('#nupBox').hidden = s.mode !== 'nup';
+  $('#bookBox').hidden = s.mode !== 'book';
+  $('#orientBox').hidden = s.mode !== 'nup';
+  $('#orderNote').textContent = ORDER_NOTE[s.order];
+  $('#paperNote').textContent = s.mode === 'book' ? `${P[0]} の紙を横にして 2 ページずつ。折ると ${P[3]} の大きさの本になります。` : '';
+  if (!state.fnameTouched) $('#fname').value = defaultName();
+  const sum = $('#summary');
+  if (!pl) sum.textContent = '';
+  else {
+    const pct = Math.round(pl.scale * 100);
+    sum.textContent = pl.mode === 'book'
+      ? `${pl.pages} ページ → ${P[0]} の紙 ${pl.sheets.length / 2} 枚（両面）`
+      : `${pl.pages} ページ → ${P[0]} ${pl.orient === 'portrait' ? '縦' : '横'} ${pl.sheets.length} 枚`;
+    const sm = document.createElement('small');
+    const notes = [`ページの大きさは元の約 ${pct}%`];
+    if (pl.mode === 'book' && pl.blanks) notes.push(`4 ページずつなので、最後に白紙を ${pl.blanks} ページ足します`);
+    if (s.trim && state.trimming) notes.push('余白を調べています…');
+    else if (s.trim && pl.crop.every(v => v === 0)) notes.push('詰められる余白はありませんでした');
+    sm.textContent = notes.join('。') + '。';
+    sum.appendChild(sm);
+  }
+  const mk = $('#make');
+  mk.disabled = state.busy || state.loading > 0 || state.trimming || !pl;
+}
+
+/* ---------- 設定 ---------- */
+const SETTINGS_KEY = 'pdf-nup-settings-v1';
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings())); }
+  catch (e) { /* 保存できなくても動作には影響なし */ }
+}
+function loadSettings() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'), e = form.elements;
+    const pick = (name, v) => { if (v != null && [...form.querySelectorAll(`input[name="${name}"]`)].some(x => x.value === String(v))) e[name].value = String(v); };
+    for (const k of ['mode', 'n', 'order', 'paper', 'orient', 'margin', 'bind']) pick(k, d[k]);
+    e.trim.checked = !!d.trim; e.lines.checked = !!d.lines;
+  } catch (e) { /* 初回やブロック時は既定値のまま */ }
+}
+form.addEventListener('input', e => { if (e.target.id === 'fname') { state.fnameTouched = !!e.target.value.trim(); updatePanel(); } });
+form.addEventListener('change', e => {
+  if (e.target.id === 'fname') return;
+  saveSettings(); changed();
+});
+
+/* ---------- 作って保存 ---------- */
+function setProgress(done, total, label) {
+  $('#progress').hidden = false;
+  $('#pbar').style.width = (total ? Math.min(1, done / total) * 100 : 0) + '%';
+  $('#ptext').textContent = label;
+}
+$('#make').addEventListener('click', async () => {
+  const pl = state.plan;
+  if (!pl || state.busy) return;
+  const name = (sanitize($('#fname').value) || defaultName() || 'まとめ印刷') + '.pdf';
+  state.busy = true; refresh();
+  $('#result').hidden = true;
+  try {
+    setProgress(0, 1, '作っています…');
+    const sheets = pl.sheets.map(sh => ({ size: sh.size, items: sh.items.map(it => ({ doc: it.p.f.doc, index: it.p.i, place: it.place, crop: it.crop })), content: sheetOps(pl, sh) }));
+    const blob = await PdfDoc.composePages(sheets, { title: stem(name), onProgress: (d, t) => setProgress(d, t, `作っています（${d + 1} / ${t} 枚目）…`) });
+    state.outputs = [new File([blob], name, { type: 'application/pdf' })];
+    saveBlob(state.outputs[0], name);
+    showResult(pl);
+  } catch (e) {
+    console.error(e);
+    const r = $('#result');
+    r.className = 'result warn';
+    r.innerHTML = '<div class="head">作れませんでした</div><div class="small line"></div>';
+    r.querySelector('.line').textContent = (e && e.message) || String(e);
+    r.hidden = false;
+  } finally {
+    state.busy = false; $('#progress').hidden = true; refresh();
+  }
+});
+function showResult(pl) {
+  const out = state.outputs[0], r = $('#result'), P = PAPERS[pl.s.paper];
+  r.className = 'result';
+  r.innerHTML = `<div class="head">✓ 保存しました</div><div class="line"></div>
+    <div class="small muted">保存先：ダウンロードフォルダ</div>
+    <div class="howto" hidden></div>
+    <div class="btns"><button type="button" class="btn" id="again">もう一度保存</button>${TOUCH ? '' : '<button type="button" class="btn" id="open">開いて印刷</button>'}${canShareFiles([out]) ? '<button type="button" class="btn" id="share">共有</button>' : ''}</div>`;
+  r.querySelector('.line').textContent = `${out.name}（${pl.mode === 'book' ? `${P[0]} ${pl.sheets.length / 2} 枚・両面` : `${P[0]} ${pl.orient === 'portrait' ? '縦' : '横'} ${pl.sheets.length} 枚`} ・ ${fmtSize(out.size)}）`;
+  if (pl.mode === 'book') {
+    const h = r.querySelector('.howto');
+    h.innerHTML = '<b>印刷：</b>両面印刷で<b>「短辺とじ」</b>を選んでください。';
+    h.hidden = false;
+  }
+  r.querySelector('#again').addEventListener('click', () => saveBlob(state.outputs[0], state.outputs[0].name));
+  const op = r.querySelector('#open');
+  if (op) op.addEventListener('click', () => { const u = URL.createObjectURL(state.outputs[0]); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); });
+  const sh = r.querySelector('#share');
+  if (sh) sh.addEventListener('click', () => shareFiles(state.outputs));
+  r.hidden = false;
+}
+
+loadSettings();
+changed();
+</script>
+</body>
+</html>

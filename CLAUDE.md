@@ -18,7 +18,7 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
 - ファイルはすべて端末の中で処理する。サーバーには送らない。
 - HTML / CSS / JavaScript だけで作る（ビルド作業なし・外部ライブラリなし）。
   - 例外：PDF のページを絵にする（表示する）ところだけ pdf.js（Mozilla、Apache 2.0）を `vendor/pdfjs/` に同梱して使う。商用でも無料・許諾不要で、ライセンス文を同梱すればよい（2026-11-05 ユーザー了承）。PDF の保存（組み替え）は自作の `js/pdfdoc.js`。
-  - 例外2：動画・音声の読み書きに Mediabunny（MPL-2.0）と、その MP3 部品（中身は LAME、LGPL）・FLAC 部品（中身は libFLAC、BSD）を `vendor/mediabunny/` に同梱（2026-11-05、計画を見せてユーザー了承）。GIF アニメの「動画からコマを取り出す」もこれを使う（GIF を作る部分は自作）。どれも商用でも無料・許諾不要。条件は「ライセンス文とクレジットを残す」「部品の中身を書き換えない（書き換えたらその部分を公開）」。部品は書き換えないこと。
+  - 例外2：動画・音声の読み書きに Mediabunny（MPL-2.0）と、その MP3 部品（中身は LAME、LGPL）・FLAC 部品（中身は libFLAC、BSD）を `vendor/mediabunny/` に同梱（2026-11-05、計画を見せてユーザー了承）。GIF アニメの「動画からコマを取り出す」もこれを使う（GIF を作る部分は自作）。2026-12-10 に 1.66.6 へ更新し、ProRes を読む部品（@mediabunny/prores、MPL-2.0。中に TurboRes）を足した（ユーザー了承）。どれも商用でも無料・許諾不要。条件は「ライセンス文とクレジットを残す」「部品の中身を書き換えない（書き換えたらその部分を公開）」。部品は書き換えないこと。
   - これ以外のライブラリを足すときは、先にユーザーに聞く。
 - 1つの大きなアプリにせず、作業ごとに1ページ。トップの `index.html` がメニュー。
 - PC でしかできないもの（Web ページ → PDF、Office → PDF、PDF → Word など）は、あとで PC 用の小さな Python ツールで補う予定。
@@ -38,7 +38,8 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
 | `pdf-to-image.html` | PDF → 画像（JPEG / PNG / WebP、100〜300 dpi、全部か選んだページだけ、回転、1枚ずつか ZIP） |
 | `pdf-compress.html` | PDF の圧縮（ふつう：写真だけ縮める／強力：ページごと画像に。強さ3段階、いくつでも、1つずつか ZIP） |
 | `pdf-write.html` | PDF に書き込み（文字・日付・✓○×・白塗り・手書き・ハンコ／サイン。選んで移動・大きさ変更・削除・元に戻す、表示の拡大。道具ごとに注意書き）。ハンコ・サインは「選ぶ・作る」の窓（保存したもの／印鑑を作る／サインを書く／画像から） |
-| `media.html` | 動画・音声の変換（動画：MP4 / WebM、音声：MP3 / M4A / WAV / FLAC / OGG。大きさ・画質・ファイルサイズの上限・30コマ・音を消す、音質・モノラル、ファイルごとの切り取り・回転。いくつでも） |
+| `pdf-nup.html` | PDF のまとめ印刷（2・4・6・8・9・16 in 1、並べる順 4 通り、小冊子（左とじ・右とじ）、紙・向き（自動）・余白・線、元の余白を詰める。PDF と画像をいくつでも続けて。できあがりの見本と大きく見る） |
+| `media.html` | 動画・音声の変換（動画：MP4 / MOV / WebM / MKV、背景透過の MOV（PNG）・PNG 連番・WebM、音声：MP3 / M4A / AAC / WAV / FLAC / OGG / Opus。大きさ・画質・ファイルサイズの上限・30コマ・音を消す・透明をうめる色、音質・モノラル、ファイルごとの切り取り・回転。動く GIF・画像の連番からも。いくつでも） |
 | `gif.html` | GIF アニメを作る（動画の一部から：使う所・大きさ・なめらかさ・速さ／画像から：並べ替え・回転・1枚の時間・余白か切り取り。画質3段階、くり返し、コマ数と大きさの目安、できたものを見てから保存） |
 | `view.html` | ファイルを見る（PDF・Word・PowerPoint・画像・文章（CSV は表、JSON は整えて）・動画・音声・ZIP の中身。種類は中身の頭で見分ける。いくつでも開いてタブで切りかえ、拡大縮小・全画面、スマホの「共有」から。Word は「ページ」と「スマホ向け」。Excel はシートの切りかえ・セルの中身と数式の欄・拡大縮小・全画面） |
 | `js/zip.js` | ZIP を読む（自作。`Zip.open(blob)` → `entries`・`get(name)`・`bytes` / `text` / `blob(entry)`。一覧だけ先に読み、1つずつ取り出す。シフト JIS の名前・ZIP64 も）。Node でもテストできる |
@@ -56,11 +57,11 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
 | `js/scan.js` | スキャン補正の計算（`Scan.detectDocument` 四隅検出、`paperAspect` 紙の縦横比、`warpQuad` まっすぐ補正、`enhance` 影消し・うすい字を濃く・線くっきり、`measureBlur` ピンぼけの大きさ）。画面に依存しないので Node でもテストできる |
 | `js/scancam.js` | スキャン補正のアプリ内カメラ（`ScanCam.open({ onShot, single, rate, warn })`）。止まっている・ピントが合っている・紙の4辺が見えた、がそろうと自動で撮る。撮影中の四隅を `file.scanHint` で写真に引き継ぐ。撮るたびに仕上がりの確認（撮り直す・次へ・完了）。シャッターボタンは止まった瞬間に撮る。ぶれていたら撮り直す（`rate(file)` が `warn` 以上のとき）。暗いときの注意。タップでピント、ライト（使える機種だけ）、続けて撮る |
 | `js/gif.js` | GIF アニメを作る（自作。`GIF.palette(samples, n)` で色の表、`new GIF.Encoder(w, h, { palette, loop })` → `addFrame(rgba, delay, { dither, keep })` → `finish()`）。Node でもテストできる |
-| `js/pdfdoc.js` | PDF を読んでページを組み替える（`PdfDoc.open(bytes, {password})` → `doc.numPages`、`PdfDoc.writePages([{doc, index, rotate}])`）。こわれた PDF の立て直し、保護 PDF の解除（RC4・AES-128・AES-256、パスワードも可）。圧縮用に、画像の表示される大きさ `imageUsage` と、文書を丸ごと書き直す `rewrite`（`pageEdits` でページに書き足せる）。Node でもテストできる |
+| `js/pdfdoc.js` | PDF を読んでページを組み替える（`PdfDoc.open(bytes, {password})` → `doc.numPages`、`PdfDoc.writePages([{doc, index, rotate}])`）。こわれた PDF の立て直し、保護 PDF の解除（RC4・AES-128・AES-256、パスワードも可）。圧縮用に、画像の表示される大きさ `imageUsage` と、文書を丸ごと書き直す `rewrite`（`pageEdits` でページに書き足せる）。まとめ印刷用に、いくつかのページを縮めて 1 枚に置く `composePages` と、見えている形 `pageGeom`。Node でもテストできる |
 | `js/pdfshrink.js` | PDF の圧縮（`PdfShrink.compress(doc)` 写真だけ縮める、`PdfShrink.rasterize(pdf.js の doc)` ページごと画像に） |
 | `js/pdfwrite.js` | PDF に書き込む部品（`PdfWrite.build(doc, pages, items, { images })` で保存、画面と保存で同じ形を描く `drawText` / `textLayout` / `shape` / `svgPath`） |
 | `js/stamp.js` | ハンコ・サインの部品（`Stamp.seal` 名字から印鑑、`Stamp.fromImage` 写真の白い紙を透明に、`Stamp.strokesToCanvas` / `trim` サイン、`Stamp.sealFonts` その端末で使える書体）と、作ったものをしまう `StampStore`（IndexedDB `file-tools-stamps`） |
-| `js/pdfview.js` | pdf.js を使う共通部品（`PdfView.open` / `close`、ページを canvas に描く `renderPage`、カードの見本 `thumb`、紙の名前 `paperName`、見えているカードだけ順に描く `ThumbQueue`）。ページのカードの見た目（`.card.page`、`.selbar`）は `common.css` |
+| `js/pdfview.js` | pdf.js を使う共通部品（`PdfView.open` / `close`、ページを canvas に描く `renderPage`（`intent: 'print'` で印刷されるものだけ）、カードの見本 `thumb`、紙の名前 `paperName`、見えているカードだけ順に描く `ThumbQueue`）。ページのカードの見た目（`.card.page`、`.selbar`）は `common.css` |
 | `vendor/pdfjs/` | pdf.js 6.4.299（PDF の表示部品。中身は書き換えない。説明は中の README.md） |
 | `js/qtmov.js` | MOV を自分で読み書きする（自作。PNG・アニメーション（qtrle）・非圧縮・JPEG の MOV を読む、PNG の MOV＋16 ビットの音を書く。`QtMov.open` / `decoder(v, blob).frame(i)` / `new QtMov.Writer(sink, …)`）。Node でもテストできる |
 | `vendor/mediabunny/` | Mediabunny 1.66.6 と MP3・FLAC・ProRes の部品（動画・音声の読み書き。中身は書き換えない。ライセンス文と説明は中の README.md） |
@@ -82,7 +83,7 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
 - 画像の編集情報は `{ rot, flip, crop }`。適用順は「回転 → 反転 → 切り抜き」。`crop` は 0〜1 の割合。
 - `sw.js` の `CACHE` 名と `PRECACHE` 一覧は、ファイルを増やしたら更新する。
 - manifest の `id` は `"file-tools/"`。`"./"` にすると、Chrome は id をサイトのいちばん上（`ユーザー名.github.io/`）として読むので、同じ github.io に置いたほかのアプリ（単語帳・電卓）と同じアプリとみなされ「すでにインストールされています」になった（2026-11-09 に直した）。id を変えると、Chrome は別の新しいアプリとみなす（前のアイコンには manifest の変更が届かなくなる。データはサイトごとなので残る）。
-- 設定は `localStorage` に保存（`img2pdf-settings-v1`、`image-convert-settings-v1`、`qr-settings-v1`、`scan-settings-v1`、`pdf-pages-settings-v1`、`pdf-image-settings-v1`、`pdf-compress-settings-v1`、`pdf-write-settings-v1`、`media-settings-v1`、`gif-settings-v1`）。QR の入力内容は保存しない。
+- 設定は `localStorage` に保存（`img2pdf-settings-v1`、`image-convert-settings-v1`、`qr-settings-v1`、`scan-settings-v1`、`pdf-pages-settings-v1`、`pdf-image-settings-v1`、`pdf-compress-settings-v1`、`pdf-write-settings-v1`、`pdf-nup-settings-v1`、`media-settings-v1`、`gif-settings-v1`）。QR の入力内容は保存しない。
 - 注意点（制限・落とし穴）は、その機能のすぐそばに短く書く（ユーザーの希望）。まとめて遠くに書かない。
 - `common.css` の `.check` は、PDF のページのカードの右上に出す丸い印（`position:absolute`）。ふつうのチェック欄にこの名前を使うと、右上に飛んで横スクロールができる（QR コード作成で起きた。2026-11-16 に `.qchk` へ）。チェック欄は `.chk`（scan・view）か `.qchk`（qr）。
 
@@ -145,6 +146,17 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
   - 保存したもの（IndexedDB）は PNG と置く大きさ（mm）。保存するときに `navigator.storage.persist()` を頼む（断られても動く）。
   - テスト：合成写真（影つきの紙に赤いハンコと青いサイン、正解のマスクつき）で、背景の透明度 0・インクの所 1・色の差が数段階であること。ブラウザで押して保存 → PyMuPDF で、押した所以外は変わらない、回転 4 種で向きと位置が正しい、ふちが黒ずまない、同じ画像は1回だけ（SMask つき）。
 - テスト：PyMuPDF で回転 4 種・切り抜き・切り抜き＋回転・q/Q の釣り合わない中身・Resources を親から受け継ぐ／Contents が配列／原点が 0 でないページを作り、ほかのテスト PDF（保護・パスワード・こわれたもの・日本語・フォーム）とあわせて、ブラウザで書き込んで保存 → PyMuPDF で「書き込んだ所以外は元と 1 画素も変わらない」「白塗りの所は白い」「記号・文字・手書きが決めた所に決めた色で出る」「見えない文字が取り出せて位置が合う」ことを確かめた。pdf.js でも見えない文字の位置が合うことを確かめた。
+
+### PDF のまとめ印刷（`pdf-nup.html` と `PdfDoc.composePages`）
+
+- 新しい部品は足していない。元のページの中身は絵にせず、ページごとに 1 つのフォーム XObject（BBox ＝ 見えている範囲（CropBox ∩ MediaBox）、リソースは写し）にして、紙のページに `q 四角 re W n 行列 cm /名前 Do Q` で置く。だから画質は落ちず、文字も選べる。同じページを何回置いても XObject は 1 つ。
+- 行列：ページの回転（/Rotate は時計回り）と原点のずれを打ち消す `viewMatrix` → 縮める・切り取る分 → 置く場所。MediaBox がなければ letter（pdf.js と同じ）。
+- 注釈（フォームに入力した文字・FreeText など）は、印刷される（Print の印があり Hidden でない、Popup でない）ものだけ、見た目（AP の /N）を PDF の決まり（12.5.5：BBox を Matrix で写した四角を Rect に合わせる）どおりにフォームの中に描き足す。リンク・しおり・入力機能は入らない（画面に書いた）。
+- 見本は pdf.js で `intent: 'print'`（印刷しない注釈を出さない。保存したものと同じに見える）。カードの小さな絵を、保存と同じ並べ方（`plan()`）で置いて描く。大きく見るときは、その大きさで描き直す。
+- 並べ方（`plan()`）：いちばん多い形のページに合わせて、紙の向き（自動のときは縦・横の両方）と並べ方（2 in 1 なら 1×2 と 2×1 など）から、ページがいちばん大きくなるものを選ぶ。形の違うページは、そのマスの中に収まる大きさでまん中に。
+- 余白を詰める：全部のページを長い辺 260px で描き、白でない所（RGB のいちばん小さい値が 225 未満）の四角を測って、全部のページでいちばん広いもの＋ 1.5% を残す（ページごとに大きさが変わらないように）。ふちに影のあるスキャンは詰まらない（画面に書いた）。
+- 小冊子：ページ数を 4 の倍数まで白紙で足す。紙 k 枚目（0 から）の表は「左 n−2k・右 2k+1」、裏は「左 2k+2・右 n−2k−1」（左とじ。右とじは左右を入れかえ）。両面印刷は「短辺とじ」（横向きの紙を左右に裏返す）。白紙のマスは見本にだけ「（白紙）」と書く。
+- テスト（作業用フォルダ、リポジトリには入れていない）：PyMuPDF で回転 4 種・CropBox・CropBox＋回転・原点がずれたページ・フォーム（入力済みの欄・チェック・印刷する FreeText・印刷しない付箋・隠した注釈）・大きさの違うページ・余白の広いページ・パスワードつきを作り、Node の `composePages`（回転を足す・切り取る）とブラウザで作った PDF（2・4・6・16 in 1、4 つの順、余白 3 種、A3・B4、余白を詰める、小冊子 2 種、画像入り）を、元のページを同じ大きさで描いたものと 3000 点ずつ比べた（字のなめらかさの差を見ないよう 1 画素のずれは許す）。並ぶ順は置いた場所から行ごとに書き出して確かめた。
 
 ### 動画・音声の変換（`media.html` と Mediabunny）
 
@@ -472,6 +484,14 @@ PC（Windows / Edge・Chrome）とスマホ（Android / Chrome）の両方で、
     - ハマりどころ：透明をうめるときと、フルレンジの印つき動画を VP9 以外で作り直すときは、Mediabunny の Conversion だと色が濃くなった → 1 コマずつ canvas に描いて作る（`manualConvert`）。
     - 確認済み：DaVinci Resolve 21・AviUtl2 で PNG / qtrle / 非圧縮の MOV は透明のまま読めた。VP9 の WebM は Resolve でふちが崩れ、AviUtl2 は lsmash.ini の設定がないと背景が黒（画面の注意書きに書いた）。ブラウザで全部の入力 × 出力を作って読み直し、画素・透明・コマ数・長さ・回転・切り取り・音・やめる・スマホ幅を確かめた。
     - 未確認：本物の ProRes 4444 のファイル（テスト用がない）、作った MOV を Resolve・AviUtl2 でもう一度、実機のスマホ。
+13. ✅ **PDF のまとめ印刷**（2026-12-11、計画 ②）：`pdf-nup.html`、`PdfDoc.composePages` / `pageGeom`（自作。新しい部品は足していない）。
+    - 1 枚に 2・4・6・8・9・16 ページ。並べる順：左上から右へ・左上から下へ・右上から左へ・右上から下へ（縦書き用。ボタンに小さな図）。
+    - 小冊子：左とじ・右とじ、白紙を足す数、印刷のしかた（両面・短辺とじ・折ってホチキス、10 枚をこえたら分ける）。
+    - 紙（A4・A3・B5・B4・レター）、向き（自動・縦・横）、余白（なし・少し・ふつう）、ページのまわりの線、元のページの余白を詰めて大きく。
+    - PDF（パスワードつきも）と画像をいくつでも、▲▼で順番。できあがりの見本（紙ごと。小冊子は「n 枚目・表 / 裏」と左右のページ番号）、タップで大きく見る（前・次）。何ページ → 紙何枚・元の約何%。
+    - sw CACHE v21。
+    - 確認済み：上のテスト。設定が次に開いたときも残る、スマホ幅（375px）で横にはみ出さない、ダウンロードフォルダに何も増えない。
+    - 未確認：本物のプリンターで小冊子を両面印刷して折る（プリンターの「短辺とじ」の向き）、実機のスマホ（ページ数の多い PDF の見本の速さ）。
 
 ## 公開
 

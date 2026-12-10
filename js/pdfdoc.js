@@ -997,6 +997,225 @@ async function writePages(pages, { title, onProgress } = {}) {
   return new Blob(parts, { type: 'application/pdf' });
 }
 
+/* ---------- ページを並べて、新しいページを作る（まとめ印刷・小冊子など） ---------- */
+// ページの見える範囲 view（CropBox と MediaBox の重なり。pdf.js の page.view と同じ）と回転、回したあとの幅・高さ（pt）
+async function pageGeom(doc, index) {
+  const pg = doc.pageList[index];
+  const box = async k => {
+    const v = await doc.get(pg.dict.has(k) ? pg.dict.get(k) : pg.inh[k]);
+    if (!Array.isArray(v) || v.length < 4) return null;
+    const n = [];
+    for (let i = 0; i < 4; i++) n.push(await doc.get(v[i]));
+    if (!n.every(x => typeof x === 'number' && isFinite(x))) return null;
+    return [Math.min(n[0], n[2]), Math.min(n[1], n[3]), Math.max(n[0], n[2]), Math.max(n[1], n[3])];
+  };
+  let media = await box('MediaBox');
+  if (!media || media[2] - media[0] < 1 || media[3] - media[1] < 1) media = [0, 0, 612, 792]; // pdf.js と同じ（レター）
+  let view = media;
+  const crop = await box('CropBox');
+  if (crop) {
+    const v = [Math.max(media[0], crop[0]), Math.max(media[1], crop[1]), Math.min(media[2], crop[2]), Math.min(media[3], crop[3])];
+    if (v[2] - v[0] >= 1 && v[3] - v[1] >= 1) view = v;
+  }
+  let rot = await doc.get(pg.dict.has('Rotate') ? pg.dict.get('Rotate') : pg.inh.Rotate);
+  rot = typeof rot === 'number' ? (((Math.round(rot / 90) * 90) % 360) + 360) % 360 : 0;
+  const w = view[2] - view[0], h = view[3] - view[1];
+  return { view, rotate: rot, width: rot % 180 ? h : w, height: rot % 180 ? w : h };
+}
+// 行列 [a b c d e f] のかけ算（m をしてから n）
+const mmul = (m, n) => [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]];
+// ページの座標 → 回したあとの見た目の座標（左下が 0,0。上が +y）。rot は右回り
+function viewMatrix(view, rot) {
+  const [x0, y0, x1, y1] = view;
+  if (rot === 90) return [0, -1, 1, 0, -y0, x1];
+  if (rot === 180) return [-1, 0, 0, -1, x1, y1];
+  if (rot === 270) return [0, 1, -1, 0, y1, -x0];
+  return [1, 0, 0, 1, -x0, -y0];
+}
+const numsOf = async (doc, v) => {
+  v = await doc.get(v);
+  if (!Array.isArray(v)) return null;
+  const n = [];
+  for (const x of v) { const y = await doc.get(x); if (typeof y !== 'number') return null; n.push(y); }
+  return n;
+};
+// 注釈（フォームに入れた文字・チェック・スタンプなど）の見た目のうち、印刷されるもの。
+// 返り値：[{ ref: 見た目のストリーム, m: そのストリームの座標 → ページの座標 }]（PDF の決まり 12.5.5 のとおり）
+async function printedAppearances(doc, pg) {
+  const out = [], annots = await doc.get(pg.dict.get('Annots'));
+  if (!Array.isArray(annots)) return out;
+  for (const a of annots) {
+    const an = await doc.get(a);
+    if (!(an instanceof Map) || nameOf(an.get('Subtype')) === 'Popup') continue;
+    const fl = await doc.get(an.get('F'));
+    if (typeof fl !== 'number' || !(fl & 4) || (fl & 2)) continue; // 印刷する印がないもの・隠したものは出さない
+    const ap = await doc.get(an.get('AP'));
+    if (!(ap instanceof Map)) continue;
+    let ref = ap.get('N'), n = await doc.get(ref);
+    if (n instanceof Map) { // チェック欄など：今の状態（AS）の見た目
+      const as = nameOf(await doc.get(an.get('AS')));
+      if (!as) continue;
+      ref = n.get(as); n = await doc.get(ref);
+    }
+    if (!(n instanceof PStream) || !(ref instanceof PRef)) continue;
+    const rect = await numsOf(doc, an.get('Rect')), bbox = await numsOf(doc, n.dict.get('BBox'));
+    if (!rect || rect.length < 4 || !bbox || bbox.length < 4) continue;
+    const mt = (await numsOf(doc, n.dict.get('Matrix'))) || [1, 0, 0, 1, 0, 0];
+    if (mt.length < 6) continue;
+    const pts = [[bbox[0], bbox[1]], [bbox[2], bbox[1]], [bbox[0], bbox[3]], [bbox[2], bbox[3]]].map(([x, y]) => [mt[0] * x + mt[2] * y + mt[4], mt[1] * x + mt[3] * y + mt[5]]);
+    const bx0 = Math.min(...pts.map(p => p[0])), bx1 = Math.max(...pts.map(p => p[0])), by0 = Math.min(...pts.map(p => p[1])), by1 = Math.max(...pts.map(p => p[1]));
+    const rx0 = Math.min(rect[0], rect[2]), rx1 = Math.max(rect[0], rect[2]), ry0 = Math.min(rect[1], rect[3]), ry1 = Math.max(rect[1], rect[3]);
+    if (bx1 - bx0 < 1e-6 || by1 - by0 < 1e-6 || rx1 - rx0 < 1e-6 || ry1 - ry0 < 1e-6) continue;
+    const sx = (rx1 - rx0) / (bx1 - bx0), sy = (ry1 - ry0) / (by1 - by0);
+    out.push({ ref, m: [sx, 0, 0, sy, rx0 - bx0 * sx, ry0 - by0 * sy] }); // 見た目のストリームの Matrix は Do のときに PDF が自分でかける
+  }
+  return out;
+}
+// ページの中身の命令（いくつかのストリームなら、伸ばしてつなぐ）。伸ばせない形式なら、1 つのときだけそのまま使う
+async function pageContent(doc, pg) {
+  let c = await doc.get(pg.dict.get('Contents'));
+  const list = Array.isArray(c) ? c : c ? [c] : [];
+  const streams = [];
+  for (const x of list) { const s = await doc.get(x); if (s instanceof PStream) streams.push(s); }
+  try {
+    const parts = [];
+    for (const s of streams) { parts.push(await decodeStream(s)); parts.push(enc('\n')); }
+    return { data: concat(parts) };
+  } catch (e) {
+    if (streams.length !== 1) throw e;
+    return { data: streams[0].data, raw: streams[0].dict }; // Filter はそのまま
+  }
+}
+// sheets：[{ size: [幅, 高さ]（pt）, items: [{ doc, index, place: { x, y, w, h }（紙の上の場所。pt、左下が原点）,
+//            rotate（足す回転、右回り 0/90/180/270）, crop: [左, 上, 右, 下]（回したあとのページから切り落とす割合。0〜1） }],
+//            content（線などを描く命令。文字列、なくてもよい） }]
+// ページは 1 回だけ Form XObject にして、何回でも使う（文字・図はそのまま。画質は落ちない）。
+// リンク・しおり・フォームの入力機能は入らない（フォームに入れた文字など、印刷される見た目は入れる）
+async function composePages(sheets, { title, onProgress } = {}) {
+  const parts = [], offsets = [];
+  let pos = 0, nextId = 1;
+  const raw = x => { const u = typeof x === 'string' ? enc(x) : x; parts.push(u); pos += u.length; };
+  const alloc = () => nextId++;
+  const writeObj = (id, v) => {
+    offsets[id] = pos;
+    if (v instanceof PStream) {
+      v.dict.set('Length', v.data.length);
+      raw(`${id} 0 obj\n${ser(v.dict)}\nstream\n`); raw(v.data); raw('\nendstream\nendobj\n');
+    } else raw(`${id} 0 obj\n${ser(v)}\nendobj\n`);
+  };
+  raw('%PDF-1.7\n%\xE2\xE3\xCF\xD3\n');
+  const catalogId = alloc(), pagesId = alloc(), infoId = alloc();
+
+  // 元の PDF ごとに「元の番号 → 新しい番号」（同じフォントや画像は 1 回だけ入れる）。元のページ・文書全体は引き込まない
+  const ctxs = new Map(), queue = [];
+  const ctxOf = doc => {
+    let c = ctxs.get(doc);
+    if (!c) { c = { doc, map: new Map(), forms: new Map(), pageNums: new Set(doc.pageList.filter(p => p.ref).map(p => p.ref.num)) }; ctxs.set(doc, c); }
+    return c;
+  };
+  const copy = (c, v) => {
+    if (v instanceof PRef) {
+      if (c.pageNums.has(v.num)) return null;
+      let id = c.map.get(v.num);
+      if (id === undefined) { id = alloc(); c.map.set(v.num, id); queue.push([c, v.num, id]); }
+      return new ORef(id);
+    }
+    if (Array.isArray(v)) return v.map(x => copy(c, x));
+    if (v instanceof Map) { const m = new Map(); for (const [k, x] of v) m.set(k, copy(c, x)); return m; }
+    return v;
+  };
+  const drain = async () => {
+    while (queue.length) {
+      const [c, num, id] = queue.shift();
+      let v = await c.doc.getObj(num);
+      if (v instanceof Map) {
+        const t = nameOf(v.get('Type'));
+        if (t === 'Catalog' || t === 'Pages' || t === 'Page' || t === 'Annot') v = null;
+      }
+      if (v instanceof PStream) {
+        const d = new Map(v.dict); d.delete('Length');
+        writeObj(id, new PStream(copy(c, d), v.data));
+      } else writeObj(id, copy(c, v));
+    }
+  };
+  // ページを Form XObject にする（1 ページ 1 回）
+  const pageForm = async (doc, index) => {
+    const c = ctxOf(doc);
+    if (c.forms.has(index)) return c.forms.get(index);
+    const pg = doc.pageList[index], g = await pageGeom(doc, index);
+    const res0 = await doc.get(pg.dict.has('Resources') ? pg.dict.get('Resources') : pg.inh.Resources);
+    const res = new Map(res0 instanceof Map ? res0 : []);
+    let { data, raw: rawDict } = await pageContent(doc, pg);
+    const aps = rawDict ? [] : await printedAppearances(doc, pg);
+    if (aps.length) {
+      const xo0 = await doc.get(res.get('XObject')), xo = new Map(xo0 instanceof Map ? xo0 : []);
+      let ops = 'q\n';
+      aps.forEach((a, k) => {
+        let nm = 'FtAp' + k;
+        while (xo.has(nm)) nm += 'x';
+        xo.set(nm, a.ref);
+        ops += `q ${a.m.map(fmtNum).join(' ')} cm /${nm} Do Q\n`;
+      });
+      res.set('XObject', xo);
+      // 元の中身が q と Q の数をそろえずに終わっても、注釈の位置がずれないように囲む
+      data = concat([enc('q\n'), data, enc('\nQ\n'), enc(ops + 'Q\n')]);
+    }
+    const d = new Map([['Type', new PName('XObject')], ['Subtype', new PName('Form')], ['BBox', g.view], ['Resources', res]]);
+    let body = data;
+    if (rawDict) {
+      for (const k of ['Filter', 'DecodeParms']) if (rawDict.has(k)) d.set(k, rawDict.get(k));
+    } else if (typeof CompressionStream !== 'undefined') { body = await deflate(data); d.set('Filter', new PName('FlateDecode')); }
+    const id = alloc(), out = copy(c, d);
+    writeObj(id, new PStream(out, body));
+    await drain();
+    const r = { id, g };
+    c.forms.set(index, r);
+    return r;
+  };
+
+  const ids = sheets.map(() => alloc());
+  for (let i = 0; i < sheets.length; i++) {
+    if (onProgress) onProgress(i, sheets.length);
+    const sh = sheets[i], xo = new Map();
+    let ops = '';
+    for (const it of sh.items || []) {
+      if (!it || !it.doc) continue;
+      const { id, g } = await pageForm(it.doc, it.index);
+      const rot = (((g.rotate + (it.rotate || 0)) % 360) + 360) % 360;
+      const vw = g.view[2] - g.view[0], vh = g.view[3] - g.view[1], W = rot % 180 ? vh : vw, H = rot % 180 ? vw : vh;
+      const [l, t, r, b] = it.crop || [0, 0, 0, 0];
+      const u0 = l * W, u1 = (1 - r) * W, v0 = b * H, v1 = (1 - t) * H;
+      if (u1 - u0 < 1e-3 || v1 - v0 < 1e-3) continue;
+      const p = it.place, sx = p.w / (u1 - u0), sy = p.h / (v1 - v0);
+      const M = mmul(viewMatrix(g.view, rot), [sx, 0, 0, sy, p.x - u0 * sx, p.y - v0 * sy]);
+      const nm = 'P' + xo.size;
+      xo.set(nm, new ORef(id));
+      ops += `q ${[p.x, p.y, p.w, p.h].map(fmtNum).join(' ')} re W n ${M.map(fmtNum).join(' ')} cm /${nm} Do Q\n`;
+    }
+    if (sh.content) ops += sh.content;
+    const cid = alloc();
+    let body = enc(ops), cd = new Map();
+    if (typeof CompressionStream !== 'undefined' && body.length > 200) { body = await deflate(body); cd.set('Filter', new PName('FlateDecode')); }
+    writeObj(cid, new PStream(cd, body));
+    writeObj(ids[i], new Map([['Type', new PName('Page')], ['Parent', new ORef(pagesId)], ['MediaBox', [0, 0, sh.size[0], sh.size[1]]],
+      ['Resources', new Map([['XObject', xo]])], ['Contents', new ORef(cid)]]));
+  }
+  writeObj(pagesId, new Map([['Type', new PName('Pages')], ['Kids', ids.map(id => new ORef(id))], ['Count', ids.length]]));
+  writeObj(catalogId, new Map([['Type', new PName('Catalog')], ['Pages', new ORef(pagesId)]]));
+  const info = new Map([['Producer', new PStr(enc('file-tools'), false)], ['CreationDate', new PStr(enc(pdfDateNow()), false)]]);
+  if (title) info.set('Title', textString(title));
+  writeObj(infoId, info);
+  const idBytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(idBytes);
+  const idStr = ser(new PStr(idBytes, true));
+  const xref = pos, n = nextId;
+  let x = `xref\n0 ${n}\n0000000000 65535 f \n`;
+  for (let id = 1; id < n; id++) x += String(offsets[id] || 0).padStart(10, '0') + (offsets[id] ? ' 00000 n \n' : ' 00000 f \n');
+  x += `trailer\n<< /Size ${n} /Root ${catalogId} 0 R /Info ${infoId} 0 R /ID [${idStr} ${idStr}] >>\nstartxref\n${xref}\n%%EOF\n`;
+  raw(x);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+
 /* ---------- 文書を丸ごと書き直す（圧縮用） ---------- */
 async function deflate(data) {
   const stream = new Blob([data]).stream().pipeThrough(new CompressionStream('deflate'));
@@ -1121,7 +1340,7 @@ async function rewrite(doc, { replace = new Map(), pageEdits = null, onProgress 
 }
 
 return {
-  open, writePages, rewrite, imageUsage, decodeStream, PdfError,
+  open, writePages, composePages, pageGeom, rewrite, imageUsage, decodeStream, PdfError,
   types: { PName, PRef, PStr, PStream, PNew },
   _test: { md5, rc4, aesCbcDecrypt, aesCbcEncrypt, Parser },
 };

@@ -46,7 +46,8 @@ const PdfView = (() => {
 
   // ページを描く。rotate はページ本来の向きに足す角度。
   // 大きさは scale（1 = 72dpi）か maxSide（長い辺のピクセル数）。maxPixels を超えるときは縮める
-  async function renderPage(doc, index, { rotate = 0, scale, maxSide, maxPixels = Infinity } = {}) {
+  // intent: 'print' にすると、印刷されるものだけ描く（印刷しない注釈を出さない）
+  async function renderPage(doc, index, { rotate = 0, scale, maxSide, maxPixels = Infinity, intent = 'display' } = {}) {
     const page = await doc.getPage(index + 1);
     try {
       const r = (((page.rotate + rotate) % 360) + 360) % 360, v1 = page.getViewport({ scale: 1, rotation: r });
@@ -57,14 +58,14 @@ const PdfView = (() => {
       const vp = page.getViewport({ scale: s, rotation: r });
       const canvas = newCanvas(Math.max(1, Math.floor(vp.width)), Math.max(1, Math.floor(vp.height)));
       // 注釈（フォームに入力された文字なども）を絵として一緒に描く。既定ではフォームは描かれない
-      await page.render({ canvas, viewport: vp, annotationMode: (await lib()).AnnotationMode.ENABLE }).promise;
+      await page.render({ canvas, viewport: vp, intent, annotationMode: (await lib()).AnnotationMode.ENABLE }).promise;
       return { canvas, view: page.view, rotation: r, scale: s, shrunk: px > maxPixels };
     } finally { page.cleanup(); }
   }
 
   // カード用の小さな見本（JPEG の data URL。canvas のまま持つよりメモリが少なくて済む）
-  async function thumb(doc, index, rotate = 0) {
-    const r = await renderPage(doc, index, { rotate, maxSide: Math.round(190 * Math.min(2, window.devicePixelRatio || 1)) });
+  async function thumb(doc, index, rotate = 0, { intent } = {}) {
+    const r = await renderPage(doc, index, { rotate, intent, maxSide: Math.round(190 * Math.min(2, window.devicePixelRatio || 1)) });
     const url = r.canvas.toDataURL('image/jpeg', 0.85);
     r.canvas.width = r.canvas.height = 0;
     return { url, view: r.view, rotation: r.rotation };
